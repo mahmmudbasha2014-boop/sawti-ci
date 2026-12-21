@@ -180,7 +180,11 @@ ROOTPY
   else
     herr "the picker has no roots button"
   fi
-  if tap_text "Downloads" >/dev/null || tap_text "التنزيلات" >/dev/null; then
+  # The drawer lists our own folder «صوتي» inside Downloads: open it directly. Tapping "Downloads"
+  # hit the file-type filter at the top and left the list on Recent, which is what the dumps showed.
+  if tap_text "صوتي" >/dev/null; then
+    say "  opened the صوتي folder in the picker (source: node text)"
+  elif tap_text "Downloads" >/dev/null || tap_text "التنزيلات" >/dev/null; then
     say "  chose Downloads in the picker (source: node text)"
   else
     herr "no Downloads in the picker"
