@@ -30,13 +30,13 @@ jobs:
           profile: pixel_6
           arch: x86_64
           target: google_apis
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: |
             # Each line of this script runs in its own shell, so the guard must be one line:
             # a variable set on line 1 is empty on line 2 and the guard fails on a correct APK.
             GOT=$(md5sum apk/sawti-2.1.apk | cut -d' ' -f1); echo "md5=$GOT"; [ "$GOT" = "42d230d4e723ce4bcfc0e08869cc703d" ] || { echo "not the apk that was handed over"; exit 1; }
-            APK=apk/sawti-2.1.apk bash ci/sawti18.sh
             APK=apk/sawti-2.1.apk bash ci/record-timer-check.sh
+            APK=apk/sawti-2.1.apk bash ci/sawti18.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

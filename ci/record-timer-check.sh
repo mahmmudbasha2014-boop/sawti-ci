@@ -66,11 +66,13 @@ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 5
 adb exec-out screencap -p > 01-home.png
 dump
-if [ -z "$(node "$(id_of btn_rec)" bounds)" ]; then
+# The home screen's way in is a text button with its own id; the record screen's start/stop is the
+# ImageButton btn_rec. They are different ids, and the first run of this harness used the wrong one.
+if [ -z "$(node "$(id_of btn_record)" bounds)" ]; then
   herr "the home screen has no record button to tap"
   summary; exit 2
 fi
-tap_id btn_rec >/dev/null || { herr "could not tap the record button"; summary; exit 2; }
+tap_id btn_record >/dev/null || { herr "could not tap the record button on the home screen"; summary; exit 2; }
 sleep 4
 adb exec-out screencap -p > 02-record-idle.png
 dump
