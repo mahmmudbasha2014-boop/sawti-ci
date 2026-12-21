@@ -86,6 +86,7 @@ home
 
 say "== record three clips"
 for i in 1 2 3; do
+  adb shell input swipe 540 600 540 1500 300 >/dev/null 2>&1; sleep 1
   tap_id btn_record >/dev/null || { herr "no record button"; break; }
   sleep 3
   tap_id btn_rec >/dev/null || { herr "no record button on the record screen"; break; }
@@ -128,6 +129,35 @@ if [ -z "$EMPTY" ]; then pass "a fresh install starts with no clips"; else fail 
 
 say "== restore"
 tap_text "استرجاع" >/dev/null || herr "no restore button"
+sleep 4
+dump
+if texts | grep -qE "Recent|Downloads|التنزيلات"; then
+  say "  the system file picker is up (source: node texts)"
+  adb shell input tap 51 126; sleep 2          # the roots drawer
+  tap_text "Downloads" >/dev/null || tap_text "التنزيلات" >/dev/null || herr "no Downloads in the picker"
+  sleep 3
+  dump
+  PICK=$(python3 - /tmp/ui.xml <<'PICKPY'
+import re, sys
+x = open(sys.argv[1], encoding='utf-8', errors='ignore').read()
+for m in re.finditer(r'<node[^>]*?>', x):
+    t = m.group(0)
+    g = re.search(r'text="([^"]*)"', t)
+    if g and g.group(1).strip().startswith("sawti-backup"):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', t)
+        if b:
+            x1, y1, x2, y2 = map(int, b.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+PICKPY
+)
+  if [ -n "$PICK" ]; then
+    say "  picking the backup file at $PICK (source: the picker's own node)"
+    adb shell input tap $PICK
+  else
+    herr "the backup file is not listed in Downloads"
+  fi
+fi
 sleep 10
 RS=$(adb logcat -d -s sawti-backup:I 2>/dev/null | grep -a "RESTORE " | tail -1)
 say "  restore line [$RS] (source: logcat sawti-backup)"

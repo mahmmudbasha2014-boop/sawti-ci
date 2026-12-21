@@ -224,6 +224,9 @@ public class MainActivity extends Activity {
         // One tap when the phone already has a backup; the picker is only the fallback.
         Uri latest = Backup.findLatest(this);
         if (latest != null) { restoreFrom(latest); return; }
+        // A backup written by a previous install can be invisible to this one after a key change,
+        // so the picker is not a failure path: it is how the file gets chosen.
+        android.util.Log.i("sawti-backup", "PICKER reason=no_backup_visible_from_this_install");
         try {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);

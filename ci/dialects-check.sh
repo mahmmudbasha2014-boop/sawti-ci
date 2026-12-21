@@ -112,8 +112,9 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
     continue
   fi
 
+  adb shell input swipe 540 1700 540 900 300; sleep 1
   tap_text "حفظ WAV" || { herr "no save button"; continue; }
-  sleep 4
+  sleep 6
   FILE=$(adb shell find /sdcard/Music -name "*.wav" -newermt "-2 minutes" 2>/dev/null | tr -d '\r' | tail -1)
   if [ -z "$FILE" ]; then fail "$NAME: no WAV file written"; continue; fi
   adb pull "$FILE" "sample-${KEY}.wav" >/dev/null 2>&1
