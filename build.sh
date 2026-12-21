@@ -59,8 +59,8 @@ if [ ! -f "$KS" ]; then
 fi
 PASS=$(cat $ROOT/keystore-pass.txt)
 $BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
-  --out $ROOT/build/sawti-1.9.apk $OUT/app-aligned.apk
+  --out $ROOT/build/sawti-1.9-unsigned-test.apk $OUT/app-aligned.apk
 
 echo "== verify"
-$BT/apksigner verify --print-certs $ROOT/build/sawti-1.9.apk | head -3
-ls -lh $ROOT/build/sawti-1.9.apk
+$BT/apksigner verify --print-certs $ROOT/build/sawti-1.9-unsigned-test.apk | head -3
+ls -lh $ROOT/build/sawti-1.9-unsigned-test.apk

@@ -31,7 +31,7 @@ jobs:
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: APK=build/sawti-1.9.apk bash ci/sawti18.sh
+          script: APK=build/sawti-1.9-unsigned-test.apk bash ci/sawti18.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
