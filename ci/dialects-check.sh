@@ -42,6 +42,25 @@ PY
   adb shell input tap $xy
   return 0
 }
+tap_desc() {  # tap the node with this content description - screen text can change, this cannot
+  dump
+  local xy
+  xy=$(python3 - "$1" /tmp/ui.xml <<'DESCPY'
+import re,sys
+want=sys.argv[1]; x=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*?>',x):
+    t=m.group(0)
+    if 'content-desc="%s"'%want in t:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
+DESCPY
+)
+  [ -z "$xy" ] && return 1
+  adb shell input tap $xy
+  return 0
+}
+
 tap_prefix() {  # tap the first node whose text starts with this
   dump
   local xy
@@ -55,6 +74,25 @@ for m in re.finditer(r'<node[^>]*?>',x):
         if b:
             x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
 PREPY
+)
+  [ -z "$xy" ] && return 1
+  adb shell input tap $xy
+  return 0
+}
+
+tap_id() {
+  dump
+  local xy
+  xy=$(python3 - "$PKG:id/$1" /tmp/ui.xml <<'IDPY'
+import re,sys
+want=sys.argv[1]; x=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*?>',x):
+    t=m.group(0)
+    if 'resource-id="%s"'%want in t:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
+IDPY
 )
   [ -z "$xy" ] && return 1
   adb shell input tap $xy
@@ -95,7 +133,7 @@ say "  generate screen: $(texts | head -c 300) (source: node texts on 01-generat
 for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   KEY=${pair%%:*}; NAME=${pair##*:}
   say "== $NAME ($KEY)"
-  tap_prefix "$NAME" || { herr "no $NAME chip"; continue; }
+  tap_desc "dialect-$KEY" || tap_prefix "$NAME" || { herr "no $NAME chip"; continue; }
   STATE=$(texts | tr '|' '\n' | grep -o "$NAME [✅⬇️]" | head -1)
   say "  chip state: [${STATE:-<none>}] (source: node texts)"
   sleep 2
@@ -105,7 +143,7 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   say "  voices offered for $NAME: [${CHIPS:-<none>}] (source: node texts)"
   if [ -n "$CHIPS" ]; then pass "$NAME: the phone offers a voice for this dialect (${CHIPS})"; else fail "$NAME: no voice offered for this dialect"; fi
 
-  tap_text "اسمع معاينة" || { herr "no preview button"; continue; }
+  tap_id btn_preview || tap_text "اسمع معاينة" || { herr "no preview button"; continue; }
   sleep 4
   adb exec-out screencap -p > "dialect-${KEY}.png"
   PREV=$(adb logcat -d -s sawti-dialect:I 2>/dev/null | grep -a "PREVIEW" | tail -1)
@@ -116,9 +154,9 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
     fail "$NAME: no preview line for dialect=$KEY"
   fi
 
-  tap_text "جرّب مثال" || herr "no sample button"
+  tap_id btn_sample || tap_text "جرّب مثال" || herr "no sample button"
   sleep 1
-  tap_text "ولّد الصوت" || { herr "no generate button"; continue; }
+  tap_id btn_gen || tap_text "ولّد الصوت" || { herr "no generate button"; continue; }
   OK=""
   for i in $(seq 1 40); do
     sleep 2
@@ -137,7 +175,7 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   fi
 
   adb shell input swipe 540 1700 540 900 300; sleep 1
-  tap_text "حفظ WAV" || { herr "no save button"; continue; }
+  tap_id btn_wav || tap_text "حفظ WAV" || { herr "no save button"; continue; }
   sleep 6
   FILE=$(adb shell find /sdcard/Music -name "*.wav" -newermt "-2 minutes" 2>/dev/null | tr -d '\r' | tail -1)
   if [ -z "$FILE" ]; then fail "$NAME: no WAV file written"; continue; fi

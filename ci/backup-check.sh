@@ -93,7 +93,7 @@ for i in 1 2 3; do
   sleep 6
   tap_id btn_rec >/dev/null || herr "could not stop the recording"
   sleep 4
-  tap_text "احفظ في المكتبة" >/dev/null || tap_text "احفظ صوتي" >/dev/null || herr "no save button on the report card"
+  tap_id btn_save >/dev/null || tap_text "احفظ في المكتبة" >/dev/null || herr "no save button on the report card"
   sleep 2
   adb shell input keyevent 4 >/dev/null 2>&1
   sleep 2
@@ -106,7 +106,7 @@ NB=$(echo "$BEFORE" | tr ';' '\n' | grep -c '\[')
 if [ "${NB:-0}" -ge 3 ]; then pass "three clips are on the phone before the backup (got $NB)"; else fail "only ${NB:-0} clips before the backup"; fi
 
 say "== back them up"
-tap_text "نسخة احتياطية" >/dev/null || herr "no backup button"
+tap_id btn_backup >/dev/null || tap_text "نسخة احتياطية" >/dev/null || herr "no backup button"
 sleep 8
 BK=$(adb logcat -d -s sawti-backup:I 2>/dev/null | grep -a "BACKUP " | tail -1)
 say "  backup line [$BK] (source: logcat sawti-backup)"
@@ -128,7 +128,7 @@ say "  clips after a fresh install: [${EMPTY:-<none>}] (source: node texts on ho
 if [ -z "$EMPTY" ]; then pass "a fresh install starts with no clips"; else fail "a fresh install still shows clips: $EMPTY"; fi
 
 say "== restore"
-tap_text "استرجاع" >/dev/null || herr "no restore button"
+tap_id btn_restore >/dev/null || tap_text "استرجاع" >/dev/null || herr "no restore button"
 sleep 4
 dump
 if texts | grep -qE "Recent|Downloads|التنزيلات"; then

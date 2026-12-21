@@ -228,6 +228,7 @@ public class GenerateActivity extends Activity {
             boolean exact = rank[0] == 0;
             TextView t = new TextView(this);
             t.setText(Dialects.NAMES[i] + (exact ? " ✅" : " ⬇️"));
+            t.setContentDescription("dialect-" + key);
             t.setTextSize(15);
             t.setGravity(android.view.Gravity.CENTER);
             int pl = Ui.dp(this, 16), pt = Ui.dp(this, 10);
@@ -307,6 +308,7 @@ public class GenerateActivity extends Activity {
         for (final String[] it : items) {
             TextView t = new TextView(this);
             t.setText(it[1]);
+            t.setContentDescription("voice-" + it[0]);
             t.setTextSize(14);
             t.setGravity(android.view.Gravity.CENTER);
             int pl = Ui.dp(this, 16), pt = Ui.dp(this, 9);
