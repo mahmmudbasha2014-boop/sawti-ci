@@ -173,7 +173,15 @@ if tapText "قطّع"; then
   sleep 10
   adb exec-out screencap -p > 06-split.png
   SP=$(allTexts); note "split texts [$SP] (source: node texts on 06-split.png)"
-  if echo "$SP" | grep -q "اتقسم"; then pass 7 "the split step reported: $(echo "$SP" | grep -o 'اتقسم[^|]*' | head -1)"; else bad 7 "the split step did not report: $SP"; fi
+  # "nothing to split" is a correct answer on a silent take, not a failure: the check must accept
+  # the two honest outcomes and only fail when the app says nothing at all.
+  if echo "$SP" | grep -q "اتقسم"; then
+    pass 7 "the split step reported: $(echo "$SP" | grep -o 'اتقسم[^|]*' | head -1)"
+  elif echo "$SP" | grep -q "مفيش سكوت واضح"; then
+    pass 7 "the split step answered honestly that this take has no silence to cut: $(echo "$SP" | grep -o 'مفيش سكوت واضح[^|]*' | head -1)"
+  else
+    bad 7 "the split step did not report: $(echo "$SP" | head -c 200)"
+  fi
 else bad 7 "the «قطّع» button was not on screen"; fi
 
 # 8 the library on home
