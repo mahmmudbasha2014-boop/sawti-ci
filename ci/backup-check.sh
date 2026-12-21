@@ -60,6 +60,20 @@ PY
   adb shell input tap $xy
   return 0
 }
+clear_dialogs() {  # an "isn't responding" dialog from a slow emulator swallows every tap
+  local i
+  for i in 1 2 3; do
+    dump
+    if texts | grep -qE "isn.t responding|Not responding"; then
+      say "  dismissing a not-responding dialog (source: node texts)"
+      tap_text "Wait" >/dev/null || tap_text "انتظار" >/dev/null || adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 3
+    else
+      break
+    fi
+  done
+}
+
 clip_rows() {  # the visible clips as title|meta pairs
   dump
   python3 - /tmp/ui.xml <<'PY'
@@ -79,6 +93,7 @@ home() {
   adb shell input keyevent 4 >/dev/null 2>&1   # close any shade or dialog left open
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 3
+  clear_dialogs
 }
 
 say "== install"

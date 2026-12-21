@@ -99,6 +99,20 @@ IDPY
   return 0
 }
 
+clear_dialogs() {  # an "isn't responding" dialog from a slow emulator swallows every tap
+  local i
+  for i in 1 2 3; do
+    dump
+    if texts | grep -qE "isn.t responding|Not responding"; then
+      say "  dismissing a not-responding dialog (source: node texts)"
+      tap_text "Wait" >/dev/null || tap_text "انتظار" >/dev/null || adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 3
+    else
+      break
+    fi
+  done
+}
+
 voice_chips() {  # the voice names shown under the dialect row
   dump
   python3 - /tmp/ui.xml <<'PY'
@@ -124,6 +138,7 @@ adb shell am force-stop $PKG
 adb logcat -c >/dev/null 2>&1
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 6
+clear_dialogs
 adb exec-out screencap -p > 00-home.png
 tap_text "اكتب واتكلم" || { herr "could not open the generate screen"; say "SUMMARY tests=$TESTS app_fail=$APP_FAIL harness_error=$HARNESS_ERROR"; exit 2; }
 sleep 3
@@ -134,6 +149,7 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   KEY=${pair%%:*}; NAME=${pair##*:}
   say "== $NAME ($KEY)"
   adb shell input swipe 540 700 540 1700 300 >/dev/null 2>&1; sleep 1   # back to the top of the screen
+  clear_dialogs
   tap_desc "dialect-$KEY" || tap_prefix "$NAME" || { herr "no $NAME chip"; continue; }
   STATE=$(texts | tr '|' '\n' | grep -o "$NAME [✅⬇️]" | head -1)
   say "  chip state: [${STATE:-<none>}] (source: node texts)"

@@ -36,6 +36,7 @@ jobs:
           script: |
             APK=build/sawti-2.2.apk bash ci/dialects-check.sh; D=$?
             APK=build/sawti-2.2.apk bash ci/backup-check.sh; B=$?
+            adb logcat -d > logcat.txt 2>/dev/null || true
             echo "dialects exit=$D backup exit=$B"
             [ $((D + B)) -gt 0 ] && exit 1
             exit 0
@@ -47,6 +48,7 @@ jobs:
             dialects.txt
             backup.txt
             picker.xml
+            logcat.txt
             *.png
             sample-*.wav
             build/*.apk
