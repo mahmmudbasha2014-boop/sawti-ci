@@ -50,8 +50,6 @@
     <string name="no">لا</string>
     <string name="cancel">إلغاء</string>
     <string name="back">رجوع</string>
-    <string name="voices_title">الأصوات</string>
-    <string name="voice_note">صوتك انت بس هو اللي بيتنسخ. مفيش أصوات ناس تانية، لأن ده بيعرض الحساب للقفل.</string>
     <string name="speed_label">السرعة</string>
     <string name="pitch_label">النبرة</string>
     <string name="export_wav">حفظ WAV</string>
