@@ -164,12 +164,22 @@ if tapText "اكتب واتكلم"; then
   note "generate texts [$(allTexts)] (source: node texts on generate.png)"
   if tapClass EditText; then
     adb shell input text "hello%sawti%smp3"; sleep 2
+    # the keyboard covers the generate button: its centre was under the keys and the tap went to the
+    # keyboard, so the screen after "generate" was the same form. Close the IME and re-measure.
+    adb shell input keyevent 4; sleep 3
+    adb exec-out screencap -p > generate-filled.png
+    note "after typing, keyboard closed [$(allTexts)] (source: node texts, IME dismissed)"
     tapText "صوت أونلاين"; sleep 3
     if tapText "ولّد الصوت"; then
-      sleep 35
+      # generation is an online call: poll for the result instead of guessing one wait
+      FOUND=""
+      for w in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 8
+        if allTexts | grep -q "حفظ MP3"; then FOUND=yes; break; fi
+      done
       adb exec-out screencap -p > generated.png
-      note "after generate [$(allTexts)] (source: node texts on generated.png)"
-      if tapText "حفظ MP3"; then
+      note "after generate (waited $((w*8))s) [$(allTexts)] (source: node texts on generated.png)"
+      if [ -n "$FOUND" ] && tapText "حفظ MP3"; then
         sleep 15
         AFTER=$(adb shell ls -l /sdcard/Music/ 2>/dev/null | tr -d '\r' | tr '\n' ' ')
         note "Music after [$AFTER] (source: adb shell ls -l /sdcard/Music)"
