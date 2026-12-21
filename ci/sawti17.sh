@@ -79,8 +79,11 @@ case "$HOME" in
 esac
 
 echo "== CHECK 2: record 15 s" >> result.txt
-adb shell am start -n $PKG/.RecordActivity >> result.txt 2>&1
+# the home screen is the way in: «تسجيل جديد» opens the recording screen
+tapText "تسجيل جديد" || adb shell am start -n $PKG/.RecordActivity >> result.txt 2>&1
 sleep 5
+adb exec-out screencap -p > record-screen.png
+note "record screen texts [$(allTexts)] (source: node texts on record-screen.png)"
 if scrollTo btn_rec; then
   sleep 1
   adb exec-out screencap -p > record-before.png
