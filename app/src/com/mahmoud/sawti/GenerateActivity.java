@@ -280,15 +280,21 @@ public class GenerateActivity extends Activity {
 
         String dialect = prefs.activeDialect();
         int exact = 0;
+        java.util.HashSet<String> seenLabels = new java.util.HashSet<String>();
         if (deviceTts != null && deviceTts.isReady()) {
             for (DeviceTts.Info i : deviceTts.voices()) {
-                if (Dialects.fits(dialect, i.locale)) { items.add(new String[]{"tts:" + i.name, i.label}); exact++; }
+                if (!Dialects.fits(dialect, i.locale)) continue;
+                // Nine voices that all say "العربية" are noise: show one chip per distinct label.
+                if (!seenLabels.add(i.label)) continue;
+                items.add(new String[]{"tts:" + i.name, i.label});
+                exact++;
             }
             // Nothing matched this dialect: fall back to every Arabic voice, so the screen is never
             // empty on a phone whose engine only ships one Arabic locale.
             if (items.isEmpty()) {
                 for (DeviceTts.Info i : deviceTts.voices()) {
                     if (i.locale != null && "ar".equals(i.locale.getLanguage())) {
+                        if (!seenLabels.add(i.label)) continue;
                         items.add(new String[]{"tts:" + i.name, i.label});
                     }
                 }
@@ -550,6 +556,12 @@ public class GenerateActivity extends Activity {
                     progressCard.setVisibility(View.GONE);
                     resultCard.setVisibility(View.VISIBLE);
                     resultDur.setText(Ui.mmss(secs) + "  ·  " + count + " مقطع");
+                    final android.widget.ScrollView sv = (android.widget.ScrollView) findViewById(R.id.gen_scroll);
+                    if (sv != null) {
+                        sv.post(new Runnable() {
+                            public void run() { sv.fullScroll(android.view.View.FOCUS_DOWN); }
+                        });
+                    }
                     clipFile = out;
                     mp3File = null;
                     seek.setMax(secs * 1000);

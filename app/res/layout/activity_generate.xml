@@ -34,6 +34,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:id="@+id/gen_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -96,18 +97,26 @@
                 <Button
                     android:id="@+id/btn_tts_settings"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="46dp"
                     android:layout_weight="1"
-                    android:minHeight="44dp"
+                    android:background="@drawable/btn_primary"
+                    android:textAllCaps="false"
+                    android:textColor="#2A1A05"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
                     android:text="إعدادات الصوت" />
 
                 <Button
                     android:id="@+id/btn_tts_store"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="46dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:minHeight="44dp"
+                    android:background="@drawable/btn_primary"
+                    android:textAllCaps="false"
+                    android:textColor="#2A1A05"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
                     android:text="نزّل الصوت" />
             </LinearLayout>
 
