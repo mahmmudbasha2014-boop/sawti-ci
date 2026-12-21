@@ -32,8 +32,10 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            APK=build/sawti-2.1.apk bash ci/record-timer-check.sh
-            APK=build/sawti-2.1.apk bash ci/sawti18.sh
+            GOT=$(md5sum apk/sawti-2.1.apk | cut -d' ' -f1); echo "md5=$GOT"
+            [ "$GOT" = "42d230d4e723ce4bcfc0e08869cc703d" ] || { echo "not the apk that was handed over"; exit 1; }
+            APK=apk/sawti-2.1.apk bash ci/record-timer-check.sh
+            APK=apk/sawti-2.1.apk bash ci/sawti18.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,5 +45,6 @@ jobs:
             first10s.txt
             logcat.txt
             timer-check.txt
+            *.png
             *.png
             build/*.apk
