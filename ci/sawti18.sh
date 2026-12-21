@@ -63,6 +63,25 @@ PYX
   [ -n "$XY" ] || return 1
   adb shell input tap $XY; sleep 2; return 0
 }
+tapId() { # tap the view with this resource id suffix, e.g. btn_rec
+  ui
+  XY=$(python3 - /tmp/ui.xml "$1" <<'PYX'
+import re,sys
+xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+want=sys.argv[2]
+for m in re.finditer(r'<node[^>]*>',xml):
+    t=m.group(0)
+    r=re.search(r'resource-id="([^"]*)"',t)
+    if not r or not r.group(1).endswith(want): continue
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not b: continue
+    x1,y1,x2,y2=map(int,b.groups())
+    if x2>x1 and y2>y1: print((x1+x2)//2,(y1+y2)//2); break
+PYX
+)
+  [ -n "$XY" ] || return 1
+  adb shell input tap $XY; sleep 2; return 0
+}
 closeIme() { adb shell input keyevent 4; sleep 3; }
 
 [ -s "$APK" ] || harnessFail "the apk is not in the repo at $APK"
@@ -112,7 +131,9 @@ note "RECORD_AUDIO granted lines = $GRANTED (source: dumpsys package $PKG)"
 adb shell input swipe 540 1800 540 500 300; sleep 2
 adb exec-out screencap -p > 03a-record-scrolled.png
 note "after scrolling the record screen [$(allTexts)] (source: node texts on 03a-record-scrolled.png)"
-tapContains "ابدأ التسجيل" || tapContains "ابدأ" || tapContains "سجّل الآن" || tapContains "بدء"
+# the start control is an ImageButton: it has no text, only a content description, so a text tap
+# never found it and no take ever started (runs 50797621279 and 50806291386)
+tapId "btn_rec" || tapContains "ابدأ التسجيل" || tapContains "ابدأ"
 sleep 3
 adb exec-out screencap -p > 03b-record-start.png
 note "after tapping start [$(allTexts)] (source: node texts on 03b-record-start.png)"
