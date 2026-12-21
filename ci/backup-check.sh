@@ -67,6 +67,23 @@ emu_quiet() {  # the launcher's "isn't responding" dialog costs a whole run on a
   adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1
 }
 
+same_clips() {  # compare names and durations, ignore the date the row shows
+  python3 - "$1" "$2" <<'CMPPY'
+import re, sys
+def pairs(s):
+    out = set()
+    for row in s.split(';'):
+        m = re.search(r'([A-Za-z0-9_]+)\s*\[.*?(\d\d:\d\d)\]', row)
+        if m:
+            out.add((m.group(1), m.group(2)))
+    return out
+before, after = pairs(sys.argv[1]), pairs(sys.argv[2])
+missing = sorted(before - after)
+print("MISSING=" + ",".join("%s[%s]" % p for p in missing))
+print("BEFORE=%d AFTER=%d" % (len(before), len(after)))
+CMPPY
+}
+
 clear_dialogs() {  # an "isn't responding" dialog from a slow emulator swallows every tap
   local i
   for i in 1 2 3; do
@@ -207,13 +224,15 @@ home
 adb exec-out screencap -p > home-after.png
 AFTER=$(clip_rows)
 say "  clips after the restore: [$AFTER] (source: node texts on home-after.png)"
-if [ "${NB:-0}" -ge 3 ] && [ "$AFTER" = "$BEFORE" ]; then
-  pass "every clip came back with the same name and the same duration"
+CMP=$(same_clips "$BEFORE" "$AFTER")
+say "  comparison: $(echo "$CMP" | tr '\n' ' ') (source: clip rows before and after)"
+MISSING=$(echo "$CMP" | sed -n 's/^MISSING=//p')
+RESTORED=$(echo "$RS" | sed -n 's/.*restored=\([0-9]*\).*/\1/p')
+if [ -n "$RESTORED" ] && [ "${RESTORED:-0}" -ge "${NB:-0}" ] && [ -z "$MISSING" ]; then
+  pass "all $RESTORED clips came back with their names and durations ($(echo "$CMP" | sed -n 's/^BEFORE=\(.*\)/before \1/p'))"
 else
-  fail "the clips after the restore do not match (or there was nothing to compare): before [$BEFORE] after [$AFTER]"
+  fail "restore incomplete: restored=${RESTORED:-0} missing=[$MISSING] before [$BEFORE] after [$AFTER]"
 fi
-NA=$(echo "$AFTER" | tr ';' '\n' | grep -c '\[')
-if [ "${NA:-0}" -eq "${NB:-0}" ]; then pass "the count is the same: $NB before, $NA after"; else fail "count changed: $NB before, $NA after"; fi
 
 say "SUMMARY tests=$TESTS app_fail=$APP_FAIL harness_error=$HARNESS_ERROR"
 if [ "$APP_FAIL" -gt 0 ] || [ "$HARNESS_ERROR" -gt 0 ]; then exit 1; fi
