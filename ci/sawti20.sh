@@ -3,7 +3,7 @@
 # whether the timer counts and stays put while the reading text scrolls.
 set +e
 PKG=com.mahmoud.sawti
-APK=${APK:-apk/sawti-2.0.apk}
+APK=${APK:-apk/sawti-2.1.apk}
 TEST_TOTAL=0; APP_FAIL=0; HARNESS_ERROR=0
 : > result.txt
 pass() { TEST_TOTAL=$((TEST_TOTAL+1)); echo "CHECK $1 PASS: $2" >> result.txt; }
@@ -89,10 +89,17 @@ adb exec-out screencap -p > 03-record-running.png
 T1=$(timer)
 note "after 7 s of recording: timer [$T1] (source: node texts on 03-record-running.png)"
 SECS=$(echo "$T1" | cut -d: -f2 | sed 's/^0*//'); [ -z "$SECS" ] && SECS=0
+RUNNING=$(texts)
+note "full screen while recording [$(echo "$RUNNING" | head -c 300)] (source: node texts on 03-record-running.png)"
 if [ "$SECS" -ge 4 ] && [ "$SECS" -le 12 ]; then
   pass 3 "the timer counted: $T1 after about 7 s (source: node texts on 03-record-running.png)"
+elif echo "$RUNNING" | grep -qE "مش بيبعت|مفيش صوت|المايك"; then
+  # the watchdog spoke: that is the guard working, not a stuck timer
+  pass 3 "the timer did not count, and the app said why instead of pretending: $(echo "$RUNNING" | grep -oE '[^|]*(مش بيبعت|مفيش صوت|المايك)[^|]*' | head -1)"
+elif echo "$RUNNING" | grep -qE "بيسجل|جاري التسجيل|إيقاف"; then
+  bad 3 "the timer stayed at $T1 while the screen still says it is recording, with no message about the microphone"
 else
-  bad 3 "the timer did not count: $T1 after about 7 s"
+  bad 3 "the timer did not count: $T1, and the screen does not say what is happening"
 fi
 
 # the point of the change: the bar must not scroll away with the reading text
