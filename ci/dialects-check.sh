@@ -42,6 +42,25 @@ PY
   adb shell input tap $xy
   return 0
 }
+tap_prefix() {  # tap the first node whose text starts with this
+  dump
+  local xy
+  xy=$(python3 - "$1" /tmp/ui.xml <<'PREPY'
+import re,sys
+want=sys.argv[1]; x=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*?>',x):
+    t=m.group(0); g=re.search(r'text="([^"]*)"',t)
+    if g and g.group(1).strip().startswith(want):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
+PREPY
+)
+  [ -z "$xy" ] && return 1
+  adb shell input tap $xy
+  return 0
+}
+
 voice_chips() {  # the voice names shown under the dialect row
   dump
   python3 - /tmp/ui.xml <<'PY'
@@ -54,6 +73,7 @@ for m in re.finditer(r'<node[^>]*?>',x):
     if not g: continue
     s=g.group(1).strip()
     if not s or s in ('مصري','فصحى','خليجي','شامي','اسمع معاينة','جرّب مثال','ولّد الصوت'): continue
+    if '✅' in s or '⬇️' in s: continue
     if 'العربية' in s or 'صوت أونلاين' in s: out.append(s)
 print(' | '.join(out))
 PY
@@ -75,8 +95,12 @@ say "  generate screen: $(texts | head -c 300) (source: node texts on 01-generat
 for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   KEY=${pair%%:*}; NAME=${pair##*:}
   say "== $NAME ($KEY)"
-  tap_text "$NAME" || { herr "no $NAME chip"; continue; }
+  tap_prefix "$NAME" || { herr "no $NAME chip"; continue; }
+  STATE=$(texts | tr '|' '\n' | grep -o "$NAME [✅⬇️]" | head -1)
+  say "  chip state: [${STATE:-<none>}] (source: node texts)"
   sleep 2
+  INV=$(adb logcat -d -s sawti-dialect:I 2>/dev/null | grep -a "VOICES" | tail -1)
+  say "  voice inventory [$INV] (source: logcat sawti-dialect)"
   CHIPS=$(voice_chips)
   say "  voices offered for $NAME: [${CHIPS:-<none>}] (source: node texts)"
   if [ -n "$CHIPS" ]; then pass "$NAME: the phone offers a voice for this dialect (${CHIPS})"; else fail "$NAME: no voice offered for this dialect"; fi

@@ -31,6 +31,8 @@ public class GenerateActivity extends Activity {
     private LinearLayout dialectRow;
     private Button btnPreview;
     private Button btnSample;
+    private Button btnTtsSettings;
+    private Button btnTtsStore;
     private EditText input;
     private TextView charCount, estLen, speedVal, pitchVal, progressText, errorView, resultDur;
     private LinearLayout progressCard, resultCard;
@@ -57,6 +59,8 @@ public class GenerateActivity extends Activity {
         dialectRow = (LinearLayout) findViewById(R.id.dialect_row);
         btnPreview = (Button) findViewById(R.id.btn_preview);
         btnSample = (Button) findViewById(R.id.btn_sample);
+        btnTtsSettings = (Button) findViewById(R.id.btn_tts_settings);
+        btnTtsStore = (Button) findViewById(R.id.btn_tts_store);
         input = (EditText) findViewById(R.id.text_input);
         charCount = (TextView) findViewById(R.id.char_count);
         estLen = (TextView) findViewById(R.id.est_len);
@@ -112,6 +116,31 @@ public class GenerateActivity extends Activity {
                 public void onClick(View v) {
                     input.setText(Dialects.sample(prefs.activeDialect()));
                     updateCounters();
+                }
+            });
+        }
+        if (btnTtsSettings != null) {
+            btnTtsSettings.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+                    } catch (Exception e) {
+                        try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); } catch (Exception ignored) {}
+                    }
+                }
+            });
+        }
+        if (btnTtsStore != null) {
+            btnTtsStore.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.tts")));
+                    } catch (Exception e) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.tts")));
+                        } catch (Exception ignored) {}
+                    }
                 }
             });
         }
@@ -172,18 +201,36 @@ public class GenerateActivity extends Activity {
 
     private int pitch() { return pitchSeek.getProgress() - 5; }
 
-    /** The four dialect chips. Choosing one re-filters the voices under it. */
+    /** The closest installed voice for a dialect: rank 0 is the dialect itself, higher is a stand-in. */
+    private DeviceTts.Info bestFor(String key, int[] rankOut) {
+        DeviceTts.Info best = null;
+        int bestRank = 999;
+        if (deviceTts != null && deviceTts.isReady()) {
+            for (DeviceTts.Info i : deviceTts.voices()) {
+                int r = Dialects.rank(key, i.locale);
+                if (r < 0) continue;
+                if (r < bestRank) { bestRank = r; best = i; }
+            }
+        }
+        if (rankOut != null) rankOut[0] = best == null ? -1 : bestRank;
+        return best;
+    }
+
+    /** The four dialect chips. Each one shows whether the phone really has that dialect. */
     private void buildDialects() {
         if (dialectRow == null) return;
         dialectRow.removeAllViews();
         final String active = prefs.activeDialect();
         for (int i = 0; i < Dialects.KEYS.length; i++) {
             final String key = Dialects.KEYS[i];
+            int[] rank = new int[1];
+            DeviceTts.Info best = bestFor(key, rank);
+            boolean exact = rank[0] == 0;
             TextView t = new TextView(this);
-            t.setText(Dialects.NAMES[i]);
+            t.setText(Dialects.NAMES[i] + (exact ? " ✅" : " ⬇️"));
             t.setTextSize(15);
             t.setGravity(android.view.Gravity.CENTER);
-            int pl = Ui.dp(this, 18), pt = Ui.dp(this, 10);
+            int pl = Ui.dp(this, 16), pt = Ui.dp(this, 10);
             t.setPadding(pl, pt, pl, pt);
             boolean sel = key.equals(active);
             t.setBackgroundResource(sel ? R.drawable.pill_selected : R.drawable.pill);
@@ -192,10 +239,11 @@ public class GenerateActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMarginEnd(Ui.dp(this, 8));
             t.setLayoutParams(lp);
+            final String voiceName = best == null ? "" : best.name;
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View view) {
                     prefs.setActiveDialect(key);
-                    prefs.setActiveVoice("");
+                    prefs.setActiveVoice(voiceName.isEmpty() ? "" : "tts:" + voiceName);
                     buildDialects();
                     buildVoices();
                 }
@@ -279,10 +327,23 @@ public class GenerateActivity extends Activity {
             voicesRow.addView(t);
         }
         TextView hint = (TextView) findViewById(R.id.voice_hint);
+        int[] rankNow = new int[1];
+        DeviceTts.Info chosen = bestFor(dialect, rankNow);
+        StringBuilder inv = new StringBuilder();
+        if (deviceTts != null && deviceTts.isReady()) {
+            for (DeviceTts.Info i : deviceTts.voices()) {
+                if (i.locale != null && "ar".equals(i.locale.getLanguage())) {
+                    if (inv.length() > 0) inv.append(",");
+                    inv.append(i.locale.toString());
+                }
+            }
+        }
+        android.util.Log.i("sawti-dialect", "VOICES arabic=" + inv + " dialect=" + dialect
+                + " rank=" + rankNow[0] + " voice=" + (chosen == null ? "" : chosen.name));
         if (hint != null) {
-            if (exact == 0 && deviceTts != null && deviceTts.isReady()) {
-                hint.setText("مفيش صوت " + Dialects.name(dialect)
-                        + " على الموبايل. دي أصوات عربية تانية — تقدر تنزّل الصوت من إعدادات صوت الموبايل.");
+            if (rankNow[0] != 0) {
+                hint.setText("صوت " + Dialects.name(dialect) + " نفسه مش متاح على الموبايل — بتسمع أقرب صوت عربي. "
+                        + "نزّل صوت اللهجة من إعدادات الصوت، وبعدها هتلاقيها ✅.");
             } else if (active.startsWith("tts:")) {
                 hint.setText("بيشتغل من غير نت، بصوت الموبايل.");
             } else {

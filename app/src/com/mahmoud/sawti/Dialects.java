@@ -32,6 +32,23 @@ public final class Dialects {
 
     public static String sample(String key) { return SAMPLES[indexOf(key)]; }
 
+    /** Which country code is the best fit for a dialect, in order. Rank 0 is the real thing. */
+    public static final String[][] PREFERENCE = {
+            {"EG"},
+            {"", "XA", "001"},
+            {"SA", "AE", "KW", "QA", "BH", "OM", "YE"},
+            {"SY", "LB", "JO", "PS", "IQ"}
+    };
+
+    /** 0 = this voice is the dialect itself, 1+ = a stand-in, -1 = not Arabic at all. */
+    public static int rank(String key, Locale l) {
+        if (l == null || !"ar".equals(l.getLanguage())) return -1;
+        String c = l.getCountry() == null ? "" : l.getCountry().toUpperCase(Locale.US);
+        String[] prefs = PREFERENCE[indexOf(key)];
+        for (int i = 0; i < prefs.length; i++) if (prefs[i].equals(c)) return i;
+        return -1;
+    }
+
     /** true when this voice is a fit for the dialect. */
     public static boolean fits(String key, Locale l) {
         if (l == null || !"ar".equals(l.getLanguage())) return false;
