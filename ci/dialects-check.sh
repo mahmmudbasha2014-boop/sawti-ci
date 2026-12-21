@@ -191,13 +191,22 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   fi
 
   adb shell input swipe 540 1700 540 900 300; sleep 1
-  tap_id btn_wav || tap_text "حفظ WAV" || { herr "no save button"; continue; }
-  sleep 6
+  if tap_id btn_wav || tap_text "حفظ WAV"; then
+    say "  tapped the WAV save button (source: id btn_wav)"
+  else
+    herr "no save button"; continue
+  fi
+  sleep 8
   EXP=$(adb logcat -d -s sawti-dialect:I sawti-dialect:E 2>/dev/null | grep -a "EXPORT" | tail -1)
   say "  export line [$EXP] (source: logcat sawti-dialect)"
-  FILE=$(adb shell find /sdcard/Music -name "*.wav" -newermt "-2 minutes" 2>/dev/null | tr -d '\r' | tail -1)
-  if [ -z "$FILE" ]; then fail "$NAME: no WAV file written"; continue; fi
-  adb pull "$FILE" "sample-${KEY}.wav" >/dev/null 2>&1
+  # toybox find has no -newermt, which is why the file "was never written": list the folder instead.
+  DIR="/sdcard/Music/صوتي"
+  FILE=$(adb shell ls -t "$DIR" 2>/dev/null | tr -d '\r' | head -1)
+  if [ -z "$FILE" ]; then
+    fail "$NAME: the export folder $DIR has no file in it"
+    continue
+  fi
+  adb pull "$DIR/$FILE" "sample-${KEY}.wav" >/dev/null 2>&1
   SZ=$(wc -c < "sample-${KEY}.wav" 2>/dev/null | tr -dc '0-9')
   RMS=$(python3 - "sample-${KEY}.wav" <<'PY'
 import struct,sys,math
@@ -208,7 +217,7 @@ r=math.sqrt(sum(x*x for x in v)/max(1,len(v)))
 print('%.0f'%r)
 PY
 )
-  say "  exported [$FILE] ${SZ:-0} bytes, rms ${RMS:-0} (source: adb find + the file itself)"
+  say "  exported [$DIR/$FILE] ${SZ:-0} bytes, rms ${RMS:-0} (source: adb ls -t + the pulled file)"
   if [ "${SZ:-0}" -gt 10000 ] && [ "${RMS:-0}" -gt 50 ]; then
     pass "$NAME: a real WAV was exported (${SZ} bytes, rms ${RMS})"
   else
