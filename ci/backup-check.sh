@@ -113,6 +113,26 @@ for m in re.finditer(r'<node[^>]*?>',x):
 print(' ; '.join('%s [%s]'%(a,b) for a,b in zip(titles,metas)))
 PY
 }
+all_clip_rows() {  # the list scrolls: one dump sees seven rows, so take two and merge
+  local a b
+  dump; a=$(clip_rows)
+  adb shell input swipe 540 1700 540 900 300 >/dev/null 2>&1; sleep 1
+  dump; b=$(clip_rows)
+  python3 - "$a" "$b" <<'MERGEPY'
+import sys
+seen=[]; out=[]
+for part in (sys.argv[1], sys.argv[2]):
+    for row in part.split(';'):
+        r=row.strip()
+        if not r: continue
+        name=r.split('[')[0].strip()
+        if name and name not in seen:
+            seen.append(name); out.append(r)
+print(' ; '.join(out))
+MERGEPY
+  adb shell input swipe 540 900 540 1700 300 >/dev/null 2>&1; sleep 1
+}
+
 home() {
   adb shell input keyevent 4 >/dev/null 2>&1   # close any shade or dialog left open
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
@@ -144,7 +164,7 @@ for i in 1 2 3; do
 done
 home
 adb exec-out screencap -p > home-before.png
-BEFORE=$(clip_rows)
+BEFORE=$(all_clip_rows)
 say "  clips before the backup: [$BEFORE] (source: node texts on home-before.png)"
 NB=$(echo "$BEFORE" | tr ';' '\n' | grep -c '\[')
 if [ "${NB:-0}" -ge 3 ]; then pass "three clips are on the phone before the backup (got $NB)"; else fail "only ${NB:-0} clips before the backup"; fi
@@ -222,7 +242,7 @@ RS=$(adb logcat -d -s sawti-backup:I 2>/dev/null | grep -a "RESTORE " | tail -1)
 say "  restore line [$RS] (source: logcat sawti-backup)"
 home
 adb exec-out screencap -p > home-after.png
-AFTER=$(clip_rows)
+AFTER=$(all_clip_rows)
 say "  clips after the restore: [$AFTER] (source: node texts on home-after.png)"
 CMP=$(same_clips "$BEFORE" "$AFTER")
 say "  comparison: $(echo "$CMP" | tr '\n' ' ') (source: clip rows before and after)"
