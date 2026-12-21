@@ -48,6 +48,8 @@ jobs:
             dialects.txt
             backup.txt
             picker.xml
+            picker-roots.xml
+            picker-downloads.xml
             logcat.txt
             *.png
             sample-*.wav

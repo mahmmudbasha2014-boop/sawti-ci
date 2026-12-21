@@ -158,7 +158,7 @@ import re,sys
 x=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
 for m in re.finditer(r'<node[^>]*?>',x):
     t=m.group(0); d=re.search(r'content-desc="([^"]*)"',t)
-    if d and ('Show roots' in d.group(1) or 'roots' in d.group(1).lower()):
+    if d and 'roots' in d.group(1).lower():
         b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
         if b:
             x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
@@ -166,13 +166,21 @@ ROOTPY
 )
   if [ -n "$ROOTS" ]; then
     say "  opening the picker's roots at $ROOTS (source: content description)"
-    adb shell input tap $ROOTS; sleep 2
+    adb shell input tap $ROOTS; sleep 3
+    dump; cp /tmp/ui.xml picker-roots.xml
+    say "  after opening roots: $(texts | head -c 200) (source: picker-roots.xml)"
   else
     herr "the picker has no roots button"
   fi
-  tap_text "Downloads" >/dev/null || tap_text "التنزيلات" >/dev/null || herr "no Downloads in the picker"
+  if tap_text "Downloads" >/dev/null || tap_text "التنزيلات" >/dev/null; then
+    say "  chose Downloads in the picker (source: node text)"
+  else
+    herr "no Downloads in the picker"
+  fi
   sleep 3
-  dump
+  dump; cp /tmp/ui.xml picker-downloads.xml
+  say "  the Downloads list: $(texts | head -c 240) (source: picker-downloads.xml)"
+
   PICK=$(python3 - /tmp/ui.xml <<'PICKPY'
 import re, sys
 x = open(sys.argv[1], encoding='utf-8', errors='ignore').read()
