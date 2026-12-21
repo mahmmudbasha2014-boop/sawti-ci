@@ -231,6 +231,11 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
+            // Open straight in Downloads, so finding the backup is one tap and not a hunt.
+            try {
+                i.putExtra("android.provider.extra.INITIAL_URI",
+                        Uri.parse("content://com.android.providers.downloads.documents/root/downloads"));
+            } catch (Exception ignored) {}
             startActivityForResult(i, PICK_BACKUP);
         } catch (Exception e) {
             Ui.toast(this, "مش قادر أفتح ملفات الموبايل");

@@ -99,6 +99,13 @@ IDPY
   return 0
 }
 
+emu_quiet() {  # the launcher's "isn't responding" dialog costs a whole run on a slow emulator
+  adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
+  adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1
+  adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1
+  adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1
+}
+
 clear_dialogs() {  # an "isn't responding" dialog from a slow emulator swallows every tap
   local i
   for i in 1 2 3; do
@@ -134,6 +141,7 @@ PY
 say "== install"
 adb install -r "$APK" 2>&1 | tail -2 | tee -a $OUT
 adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null
+emu_quiet
 adb shell am force-stop $PKG
 adb logcat -c >/dev/null 2>&1
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
