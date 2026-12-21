@@ -1,30 +1,60 @@
-# Test on an Android emulator — Sawti 1.0
+# Device test — Sawti 1.8
 
-Install `sawti-1.4.apk` (package `com.mahmoud.sawti`, minSdk 24, targetSdk 33).
-Two builds exist: full 4.8 MB, and slim 476 KB (same app, without the three bundled preset
-reference voices that only the cloning path used). Test the slim one — that is what ships.
+Install `sawti-1.8.apk` (package `com.mahmoud.sawti`, versionCode 9, minSdk 24, targetSdk 33).
+Report pass/fail per step. Screenshot every screen listed below. Attach `logcat.txt`.
 
-Run through these in order and report pass/fail per step, with a screenshot of the failing screen:
+**What an emulator can and cannot prove**
 
-1. **Open** — app launches to the home screen (purple, «صوتي», gold «اكتب واتكلم» button).
-   Watch logcat for `FATAL EXCEPTION`.
-2. **Voice list** — tap «اكتب واتكلم». The top row must show at least one chip.
-   On a bare emulator image with no TTS data the row shows the "no voice installed" message —
-   if so, install a TTS engine + Arabic voice data and retry, and say which engine was used.
-3. **Generate offline** — type «السلام عليكم، ده اختبار للتطبيق» and tap «ولّد الصوت» with the
-   network **off**. Expect a result card with duration and a play button.
-4. **Play** — tap play; audio must be audible and the seek bar must move.
-5. **Export WAV** — tap «حفظ WAV»; check `Music/صوتي` on the emulator has a .wav of the same length.
-6. **Export MP3** — tap «حفظ MP3»; a .mp3 must appear and play back (this exercises the
-   pure-Java LAME encoder on-device — the most likely place for a slow/failed run).
-7. **Share** — tap «مشاركة»; the system share sheet must open with the audio attached.
-8. **Record** — back to home → «سجّل صوتك» → grant the mic permission → record 20–30 s →
-   stop. The report card must show duration and a quality verdict. Save.
-9. **Online voice (needs internet)** — the «صوت أونلاين» chip is always listed. Generating with it
-   fetches MP3 from a public endpoint and must show, on screen, that the text is sent to an
-   external service. If it fails, the error must offer «جرّب صوت الموبايل» — not a blank screen.
-10. **Cloned voice (off by default)** — open Settings and turn on «النسخ الصوتي (تجريبي)»; the
-   «صوتي (تجريبي)» chip then appears only if a recording was saved. Generating with it calls a
-   public Gradio space (30–60 s cold, ~17 s warm per chunk). Report the error text if it fails.
+| Question | Emulator | Real phone |
+| --- | --- | --- |
+| Screens render, no crash | yes | yes |
+| Mic permission flow | yes | yes |
+| **Mic actually captures sound** | **no** — virtual input, usually silence | **yes, only here** |
+| Denoise on a real take | only if a take recorded | yes |
+| Export produces a valid file | yes, if audio exists | yes |
+| Share sheet opens with the file | yes | yes |
+| MP3 encode speed on real hardware | no (slow host) | yes |
 
-Report also: device/API level, whether a TTS engine was present, and any ANR or crash.
+So: the emulator run answers "does it install and run", not "does the mic work".
+
+## Screens to capture
+
+1. `01-home.png` — home: «صوتي», buttons «سجّل صوتك» and «اكتب واتكلم», clip list (empty on first run).
+2. `02-permission.png` — the system mic permission dialog (first tap on «سجّل صوتك»).
+3. `03-record-live.png` — recording screen while recording: timer running, level meter moving.
+4. `04-record-report.png` — the report card after stopping: title, duration, clarity in dB, and the
+   four buttons «احفظ في المكتبة» / «نضّف الصوت» / «قطّع» / «سجّل تاني».
+5. `05-cleaned.png` — after «نضّف الصوت»: the text must include «الهسيس اتشال. الصدى بيفضل زي ما هو.»
+6. `06-split.png` — after «قطّع»: «اتقسم لـN مقطع…».
+7. `07-library.png` — home with clips listed (play / share / delete on each row).
+8. `08-generate.png` — text screen with the voice row and the hint line under it.
+9. `09-result.png` — after generating: duration card, play button, «حفظ WAV» / «حفظ MP3» / «مشاركة».
+10. `10-about.png` — the About dialog: it must contain «التنضيف بيشيل الهسيس، مش رنة الأوضة».
+
+## Steps
+
+1. **Install** — `adb install -r sawti-1.8.apk`. No `FATAL EXCEPTION` in logcat.
+2. **Home** — opens without crash. Screenshot 01.
+3. **Permission** — tap «سجّل صوتك»; the mic dialog appears; grant. Screenshot 02.
+4. **Record 20–30 s** — timer counts, level meter moves (on an emulator it may stay at zero: say so
+   and continue). Screenshot 03.
+5. **Stop** — report card appears with a duration and a clarity number. Screenshot 04.
+6. **Clean** — tap «نضّف الصوت». It must finish without a crash and write a clip. Report the
+   «وضوح الصوت: X ← Y dB» line. Screenshot 05.
+7. **Split** — tap «قطّع». Report how many segments. Screenshot 06.
+8. **Library** — back to home: the clips are listed; play one, share one, delete one. Screenshot 07.
+9. **Generate** — «اكتب واتكلم», type «السلام عليكم، ده اختبار للتطبيق», pick a voice.
+   - If the voice row is empty on a bare emulator image, install a TTS engine + Arabic data and retry;
+     say which engine was used.
+   - Otherwise pick «صوت أونلاين» (needs internet). Screenshot 08.
+10. **Result** — play it; then «حفظ MP3» and check `Music/صوتي` on the device. Screenshot 09.
+11. **Share** — the system share sheet must open with the audio attached.
+12. **About** — the settings icon opens the About dialog; check the sentence in step 10. Screenshot 10.
+
+## What to send back
+
+- The 10 screenshots.
+- `logcat.txt` (`adb logcat -d`).
+- For each step: pass / fail / not testable, in one line.
+- The measured numbers the app printed: clarity before → after on the clean step, segment count,
+  and the MP3 file size in `Music/صوتي`.

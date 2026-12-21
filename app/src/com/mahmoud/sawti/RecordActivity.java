@@ -151,6 +151,7 @@ public class RecordActivity extends Activity {
         reportTitle.setText(lastReport.title);
         reportBody.setText(lastReport.body);
         reportCard.setVisibility(View.VISIBLE);
+        findViewById(R.id.rec_bar).setVisibility(View.GONE);
         findViewById(R.id.btn_save).setEnabled(lastReport.seconds >= 3);
         findViewById(R.id.btn_clean).setEnabled(lastReport.seconds >= 3);
         findViewById(R.id.btn_split).setEnabled(lastReport.seconds >= 3);
@@ -158,6 +159,7 @@ public class RecordActivity extends Activity {
 
     private void resetUi() {
         reportCard.setVisibility(View.GONE);
+        findViewById(R.id.rec_bar).setVisibility(View.VISIBLE);
         last = null;
         lastReport = null;
         timer.setText("00:00");

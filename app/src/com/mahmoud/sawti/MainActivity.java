@@ -36,7 +36,6 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         Ui.font(getWindow().getDecorView());
         prefs = new Prefs(this);
-        VoiceLibrary.installPresets(this);
 
         voicesRow = (LinearLayout) findViewById(R.id.voices_row);
         clipsContainer = (LinearLayout) findViewById(R.id.clips_container);
@@ -66,50 +65,12 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
-        List<VoiceLibrary.Voice> voices = VoiceLibrary.list(this);
-        String active = prefs.activeVoice();
-        boolean found = false;
-        for (VoiceLibrary.Voice v : voices) if (v.id.equals(active)) found = true;
-        if (!found && !voices.isEmpty()) {
-            active = voices.get(0).id;
-            prefs.setActiveVoice(active);
-        }
-        voicesRow.removeAllViews();
         voicesRow.setVisibility(View.GONE);
-        for (final VoiceLibrary.Voice v : voices) {
-            voicesRow.addView(chip(v.name, v.id.equals(active), new View.OnClickListener() {
-                public void onClick(View view) {
-                    prefs.setActiveVoice(v.id);
-                    refresh();
-                }
-            }));
-        }
         TextView note = (TextView) findViewById(R.id.voice_note);
-        boolean hasClone = false;
-        for (VoiceLibrary.Voice v : voices) if (v.id.equals("me")) hasClone = true;
-        note.setText(hasClone
-                ? "عندك تسجيلات محفوظة. افتح المكتبة تسمعها أو تصدّرها."
-                : "سجّل من المايك، والتطبيق يقيس جودة التسجيل وينضّفه ويقطّعه.");
+        note.setText("سجّل من المايك، والتطبيق يقيس جودة التسجيل وينضّفه ويقطّعه.");
         android.widget.Button btn = (android.widget.Button) findViewById(R.id.btn_record);
-        btn.setText(voices.isEmpty() ? getString(R.string.record_now) : getString(R.string.record_again));
+        btn.setText(getString(R.string.record_now));
         refreshClips();
-    }
-
-    private TextView chip(String label, boolean selected, View.OnClickListener l) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(14);
-        t.setGravity(android.view.Gravity.CENTER);
-        int pl = Ui.dp(this, 16), pt = Ui.dp(this, 9);
-        t.setPadding(pl, pt, pl, pt);
-        t.setBackgroundResource(selected ? R.drawable.pill_selected : R.drawable.pill);
-        t.setTextColor(selected ? 0xFF2A1A05 : 0xFFF4F0FF);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMarginEnd(Ui.dp(this, 8));
-        t.setLayoutParams(lp);
-        t.setOnClickListener(l);
-        return t;
     }
 
     private void refreshClips() {

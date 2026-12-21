@@ -159,7 +159,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:gravity="center"
-            android:text="صوتي 1.5"
+            android:text="صوتي 1.9"
             android:textColor="@color/muted"
             android:textSize="11sp" />
     </LinearLayout>

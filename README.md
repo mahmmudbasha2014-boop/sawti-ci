@@ -1,45 +1,56 @@
-# صوتي (Sawti) — Android voice studio
+# صوتي (Sawti) — recording, cleanup and export studio for Android
 
-Package: `com.mahmoud.sawti` · versionName 1.0 · minSdk 24 · targetSdk 33
-Built APK: `sawti-1.0.apk` (signed, 4.8 MB)
+Package `com.mahmoud.sawti` · versionName **1.8** · versionCode 9 · minSdk 24 · targetSdk 33
+APK: `build/sawti-1.8.apk` — **476 KB**, signed.
 
-## What it does (v1)
+It is a **recording studio**: record, measure the recording, clean it, cut it into clips, keep a
+library, export WAV/MP3, share. It also reads any text aloud with the phone's own voices.
 
-1. **Record from the mic** — AudioRecord 24 kHz mono 16-bit → WAV, with a quality report
-   (duration, noise floor, clipping, silence ratio, SNR) and automatic pick of the best 45 s.
-2. **Voice list from the phone's own TTS engine** (`android.speech.tts.TextToSpeech`) —
-   works offline, no server, no key.
-3. **Text → speech** with speed 0.6–1.4× and pitch −5…+5 semitones, chunked at ≤180 chars.
-4. **Export WAV and MP3** into `Music/صوتي` via MediaStore. MP3 is encoded in-process by
-   `Mp3Exporter` (jump3r, a pure-Java LAME port — no native libs).
-5. **Share** to any app through `ShareProvider` (own ContentProvider, no AndroidX).
+It does **not** clone a voice, does **not** transcribe, and calls **no paid service**.
 
-Extra, **off by default behind a Settings switch**: "صوتي (تجريبي)" — voice cloning through a
-free public Coqui XTTS space (Gradio HTTP API in `TtsClient`). Isolated: removing `TtsClient`
-and the "me" voice leaves the rest of the app intact.
+## What it does
 
-Third voice path: "صوت أونلاين" (`NetTts`) — a public endpoint returning MP3, used when the phone
-has no TTS voice. Discloses on screen that the text goes to an external service.
-
-Build variants: full (4.8 MB, includes 3 preset reference voices) and slim (476 KB, presets
-removed — they are only used by the cloning path).
+1. **Record** — AudioRecord 24 kHz mono 16-bit, streamed to disk, up to **5 minutes** in one take.
+2. **Quality report** after every take: duration, noise floor, speech level, SNR, clipping, silence,
+   and a reverb (RT60) estimate that refuses to print a number when it is not confident.
+3. **Clean** — spectral-gate denoiser (pure Java, streaming): removes hiss and steady background noise,
+   then trims silence and normalises the level. **It does not remove room reverb**, and the screen says so.
+4. **Split** — cuts the take into clips on natural silences (min gap 0.35 s, min clip 0.6 s).
+5. **Library** — every take, cleaned version and segment is a clip: play, share, delete.
+6. **Text → speech** with the phone's own TTS engine (offline, no key) or an online MP3 endpoint
+   (needs internet, text goes to an external service — stated on the screen).
+   Speed 0.6–1.4×, pitch −5…+5 semitones, chunked at ≤180 chars.
+7. **Export** WAV and MP3 into `Music/صوتي` (MP3 encoded in-process by `Mp3Exporter`, a pure-Java
+   LAME port — no native libs, no JNI anywhere in the app).
+8. **Share** to any app through `ShareProvider`.
 
 ## Build
 
 ```
 bash build.sh
 ```
-Needs: JDK 17, Android SDK build-tools 33.0.2 + platform android-33, `libs/jump3r-min.jar`.
+
+Needs JDK 17, Android SDK build-tools 33.0.2 + platform android-33, `libs/jump3r-min.jar`.
 Paths are set at the top of `build.sh`. No Gradle: aapt2 → javac → d8 → zipalign → apksigner.
+The signing keystore is **not** in this archive.
 
-The signing keystore is **not** in this archive (kept with the build environment).
+## Tests that exist
 
-## What has and has not been verified
+| Test | What it proves |
+| --- | --- |
+| `check_res.py` | every layout id and resource used in code exists |
+| `tools/check_reverb.sh` | the reverb estimator against synthetic rooms of known RT60 (Java and Python agree) |
+| `TestLocal` | 15 checks: chunking, trim, MP3 encode, quality verdict |
+| `TestClean` | denoise on a recording with a known added noise floor (SNR 23.2 → 31.2 dB), segmentation shape |
+| `TestPipeline` | the whole 1.8 chain at app rate: 24 kHz resample → denoise → trim → normalise → segment, plus a 5-minute take for time and memory |
+| `TestRoom` | denoise on a room-like take (0.6 s reverb + noise at 15 dB SNR): SNR 18.9 → 25.3 dB |
 
-Verified:
-- builds clean; APK signed and `apksigner verify` passes; manifest/resources/dex inspected.
-- MP3 encoder tested on the JVM with real audio (6.1 s in → 96 KB at 128 kbps).
-- audio chain (`WavIO`, `Dsp` WSOLA/pitch, `Chunker`, `QualityAnalyzer`) tested on the JVM.
-- static resource check: every `R.id`/`R.layout`/`R.drawable`/`R.string` used in Java exists.
+Device test checklist: `TEST.md`. History and measured numbers: `CHANGELOG.md`.
 
-**Not verified: nothing has run on a device or emulator.** See TEST.md.
+## Known limits
+
+- Never run on a device. No emulator and no phone has installed this build.
+- The mic path can only be proven on a real phone. An emulator's microphone is a virtual input and
+  usually records silence.
+- Denoise removes hiss, not reverb. The reverb figure is approximate above ~0.9 s and the app says so.
+- The online voice is generic Arabic, not an Egyptian voice.

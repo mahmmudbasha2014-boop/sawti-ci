@@ -89,34 +89,48 @@
                 android:layout_height="64dp"
                 android:layout_marginTop="6dp" />
 
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp">
-
-                <ImageButton
-                    android:id="@+id/btn_rec"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:layout_gravity="center_horizontal"
-                    android:background="@drawable/rec_button_idle"
-                    android:padding="28dp"
-                    android:src="@drawable/ic_mic"
-                    android:contentDescription="@string/record_start" />
-            </FrameLayout>
-
-            <TextView
-                android:id="@+id/hint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center"
-                android:lineSpacingExtra="4dp"
-                android:text="@string/record_keep_quiet"
-                android:textColor="@color/muted"
-                android:textSize="13sp" />
         </LinearLayout>
     </ScrollView>
+
+
+    <!-- The start button sits here, outside the scrolling text: on a phone the reading prompt fills the
+         screen and the button was below the fold, so the screen looked like it had no way to start. -->
+    <LinearLayout
+        android:id="@+id/rec_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <ImageButton
+                android:id="@+id/btn_rec"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/rec_button_idle"
+                android:padding="28dp"
+                android:src="@drawable/ic_mic"
+                android:contentDescription="@string/record_start" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:text="@string/record_keep_quiet"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/report_card"

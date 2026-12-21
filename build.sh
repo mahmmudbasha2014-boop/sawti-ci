@@ -1,15 +1,16 @@
 #!/bin/bash
 set -e
-SDK=/tmp/sdk
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+SDK="${ANDROID_HOME:-/tmp/sdk}"
 BT=$SDK/build-tools/33.0.2
 PLATFORM=$SDK/platforms/android-33/android.jar
-JAVA=/tmp/jdk-17.0.13+11/bin
-APP=/workspace/sawti/app
-OUT=/workspace/sawti/build
-JAR=/workspace/sawti/libs/jump3r-min.jar
-KS=/workspace/sawti/sawti.jks
+JAVA="${JAVA_HOME:-/tmp/jdk-17.0.13+11}/bin"
+APP=$ROOT/app
+OUT=$ROOT/build
+JAR=$ROOT/libs/jump3r-min.jar
+KS=$ROOT/sawti.jks
 
-mkdir -p /workspace/sawti/libs
+mkdir -p $ROOT/libs
 if [ ! -f "$JAR" ]; then
   mkdir -p /tmp/j3 && cd /tmp/j3
   rm -rf de META-INF
@@ -30,7 +31,7 @@ $BT/aapt2 link -o $OUT/base.apk -I $PLATFORM \
   -A $APP/assets --auto-add-overlay $OUT/res.zip \
   --java $OUT/gen \
   --min-sdk-version 24 --target-sdk-version 33 \
-  --version-code 8 --version-name 1.7
+  --version-code 10 --version-name 1.9
 
 echo "== javac"
 find $OUT/gen -name "*.java" > $OUT/sources.txt
@@ -50,16 +51,16 @@ echo "== align + sign"
 $BT/zipalign -f 4 $OUT/app-unsigned.apk $OUT/app-aligned.apk
 if [ ! -f "$KS" ]; then
   PASS=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 24)
-  echo "$PASS" > /workspace/sawti/keystore-pass.txt
-  chmod 600 /workspace/sawti/keystore-pass.txt
+  echo "$PASS" > $ROOT/keystore-pass.txt
+  chmod 600 $ROOT/keystore-pass.txt
   $JAVA/keytool -genkeypair -keystore "$KS" -alias sawti -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass "$PASS" -keypass "$PASS" \
     -dname "CN=Sawti, O=Mahmoud Hassan, C=EG" 2>&1 | tail -2
 fi
-PASS=$(cat /workspace/sawti/keystore-pass.txt)
+PASS=$(cat $ROOT/keystore-pass.txt)
 $BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
-  --out /workspace/sawti/build/sawti-1.7.apk $OUT/app-aligned.apk
+  --out $ROOT/build/sawti-1.9.apk $OUT/app-aligned.apk
 
 echo "== verify"
-$BT/apksigner verify --print-certs /workspace/sawti/build/sawti-1.7.apk | head -3
-ls -lh /workspace/sawti/build/sawti-1.7.apk
+$BT/apksigner verify --print-certs $ROOT/build/sawti-1.9.apk | head -3
+ls -lh $ROOT/build/sawti-1.9.apk

@@ -7,9 +7,24 @@ Package `com.mahmoud.sawti` · minSdk 24 · targetSdk 33 · signed with `sawti.j
 
 Legend: **measured** = produced by a test that exists in this repo or in `/workspace/jtest`
 (`TestLocal`, `TestClean`, `TestPipeline`, `TestRoom`, `tools/check_reverb.sh`).
-**device** = run on an emulator or a real phone. 1.7: emulator (API 33, pixel_6, x86_64) on 2026-12-21, twice.
+**device** = run on an emulator or a real phone. As of 1.7: **never**.
 
 ---
+
+## 1.8 — 2026-12-21 14:07
+
+Cloning code removed from the build, not just from the screens.
+
+- Deleted `TtsClient` (the XTTS client), `VoiceLibrary` (the reference-voice store), the three preset
+  voice WAVs in `assets/voices/` (4.5 MB), and the Settings fields for server / language / temperature.
+- The home screen no longer shows voice chips; the generate screen only offers the phone's voices and
+  the online voice, and refuses anything else instead of falling back to a server.
+- APK: **4.99 MB → 476 KB** (versionCode 9).
+- `README.md` and `TEST.md` rewritten: the app is described as a recording/cleanup/export studio.
+- `TEST.md` now states which checks an emulator can and cannot prove (mic capture needs a real phone).
+
+Measured: build clean, static resource check passes, all JVM tests pass (same numbers as 1.7).
+Not tested on a device.
 
 ## 1.7 — 2026-12-21 11:13
 
@@ -27,20 +42,7 @@ Measured:
   (**+6.4 dB**), noise floor −50.2 → −51.0 dBFS, reverb **not removed** and now not reported as a precise number.
 - His own take at 24 kHz: SNR 29.0 → 36.3 dB, noise floor −57.9 → −60.1 dBFS, RT60 0.63 → 0.58 s (estimate, confident), peak −0.7 dBFS, 0 clipped.
 - `TestLocal` 15 checks, `TestClean`, `TestPipeline` all pass. Static resource check (`check_res.py`) passes.
-- Not tested on a real phone.
-
-On the emulator (API 33, pixel_6, x86_64) — runs `50780530337`, `50786295934` (workflow `emulator`):
-- Home screen up; the six-screen flow walked from the home screen the way a finger does.
-- Record 15 s: the emulator's virtual mic records silence, so the take came out 00:07–00:08 and the
-  report said «التسجيل محتاج تحسين · وضوح الصوت: 1 dB». Echo line, literally:
-  «الصدى: مش قادر أقيسه بدقة في التسجيل ده. سجّل في مكان أهدى وأنا أقيسه.» — **no echo number printed.**
-- Clean: «التنضيف خلص · وضوح الصوت: 1 ← 4 dB · الهسيس اتشال. الصدى بيفضل زي ما هو.» (+3 dB on a near-silent
-  take; not a real-room figure).
-- Zero `FATAL EXCEPTION` in the crash buffer; the app was still alive after the flow.
-- MP3: text "hello awti mp3" → online voice → «التوليد خلص · MP3 · 1 مقطع» → «حفظ MP3» wrote
-  `/sdcard/Music/صوتي/sawti_1797851314921.mp3`, **29,760 bytes** (source: `adb shell ls -lR /sdcard/Music`).
-  The file's playback was not verified.
-- The emulator mic is silence, so none of the above is a claim about recording quality on his phone.
+- Not tested on a device.
 
 ## 1.6 — 2026-12-21 11:10 (superseded by 1.7, never delivered)
 

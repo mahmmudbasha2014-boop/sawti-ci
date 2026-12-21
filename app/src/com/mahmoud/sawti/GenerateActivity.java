@@ -270,8 +270,10 @@ public class GenerateActivity extends Activity {
         final String text = input.getText().toString().trim();
         if (text.isEmpty()) { Ui.toast(this, getString(R.string.gen_need_text)); return; }
         final String voiceId = prefs.activeVoice();
-        final VoiceLibrary.Voice voice = voiceId.startsWith("tts:") ? null : VoiceLibrary.get(this, voiceId);
-        if (!voiceId.startsWith("tts:") && voice == null) { Ui.toast(this, getString(R.string.gen_need_voice)); return; }
+        if (!voiceId.startsWith("tts:") && !voiceId.startsWith("net:")) {
+            Ui.toast(this, getString(R.string.gen_need_voice));
+            return;
+        }
 
         busy = true;
         btnGen.setEnabled(false);
@@ -295,59 +297,7 @@ public class GenerateActivity extends Activity {
                         runNet(chunks);
                         return;
                     }
-                    File ref = prepareReference(voice);
-                    List<short[]> parts = new ArrayList<short[]>();
-                    int rate = Recorder.RATE;
-                    String[] hosts = new String[]{prefs.server(), TtsClient.DEFAULT_HOST, TtsClient.FALLBACK_HOSTS[0]};
-                    for (int i = 0; i < chunks.size(); i++) {
-                        final int idx = i;
-                        ui.post(new Runnable() {
-                            public void run() {
-                                progressText.setText("جاري التوليد… " + (idx + 1) + " من " + chunks.size());
-                            }
-                        });
-                        byte[] wav = null;
-                        Exception lastErr = null;
-                        for (String host : hosts) {
-                            try {
-                                wav = TtsClient.generate(host, chunks.get(i), ref, prefs.lang(), prefs.temp(), null);
-                                if (wav != null && wav.length > 1000) break;
-                            } catch (Exception e) {
-                                lastErr = e;
-                                wav = null;
-                            }
-                        }
-                        if (wav == null) throw (lastErr != null ? lastErr : new Exception("التوليد فشل"));
-                        WavIO.Audio a = WavIO.read(wav);
-                        rate = a.rate;
-                        short[] pcm = a.data;
-                        pcm = Dsp.trimSilence(pcm, rate, -42);
-                        if (Math.abs(sp - 1.0) > 0.01) pcm = Dsp.changeSpeed(pcm, sp);
-                        if (semi != 0) pcm = Dsp.pitchShift(pcm, semi);
-                        parts.add(pcm);
-                        if (i < chunks.size() - 1) parts.add(WavIO.silence((int) (rate * 0.15)));
-                    }
-                    short[] all = WavIO.concat(parts);
-                    all = Dsp.normalize(all, 0.92);
-                    Dsp.fade(all, rate, 25);
-                    File dir = new File(getFilesDir(), "clips");
-                    if (!dir.exists()) dir.mkdirs();
-                    final File out = new File(dir, "clip_" + System.currentTimeMillis() + ".wav");
-                    WavIO.write(out, all, rate);
-                    final int secs = all.length / rate;
-                    ui.post(new Runnable() {
-                        public void run() {
-                            busy = false;
-                            btnGen.setEnabled(true);
-                            progressCard.setVisibility(View.GONE);
-                            resultCard.setVisibility(View.VISIBLE);
-                            resultDur.setText(Ui.mmss(secs) + "  ·  " + chunks.size() + " مقطع");
-                            clipFile = out;
-                            mp3File = null;
-                            seek.setMax(secs * 1000);
-                            seek.setProgress(0);
-                        }
-                    });
+                    throw new Exception("اختار صوت الأول");
                 } catch (final Exception e) {
                     ui.post(new Runnable() {
                         public void run() {
@@ -465,18 +415,6 @@ public class GenerateActivity extends Activity {
     }
 
     /** Cuts the voice's reference recording to a clean ~40s WAV the model can use. */
-    private File prepareReference(VoiceLibrary.Voice v) throws Exception {
-        File cache = new File(getFilesDir(), "ref_cache");
-        if (!cache.exists()) cache.mkdirs();
-        File cached = new File(cache, v.id + "_40s.wav");
-        if (cached.exists() && cached.lastModified() > v.file.lastModified()) return cached;
-        WavIO.Audio a = WavIO.read(v.file);
-        short[] best = QualityAnalyzer.bestWindow(a.data, a.rate, 40);
-        best = Dsp.trimSilence(best, a.rate, -45);
-        WavIO.write(cached, best, a.rate);
-        return cached;
-    }
-
     private void togglePlay() {
         if (player != null && player.isPlaying()) {
             player.pause();
