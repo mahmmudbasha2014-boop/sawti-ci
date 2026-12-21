@@ -28,6 +28,9 @@ public class GenerateActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Prefs prefs;
     private LinearLayout voicesRow;
+    private LinearLayout dialectRow;
+    private Button btnPreview;
+    private Button btnSample;
     private EditText input;
     private TextView charCount, estLen, speedVal, pitchVal, progressText, errorView, resultDur;
     private LinearLayout progressCard, resultCard;
@@ -51,6 +54,9 @@ public class GenerateActivity extends Activity {
         prefs = new Prefs(this);
 
         voicesRow = (LinearLayout) findViewById(R.id.voices_row);
+        dialectRow = (LinearLayout) findViewById(R.id.dialect_row);
+        btnPreview = (Button) findViewById(R.id.btn_preview);
+        btnSample = (Button) findViewById(R.id.btn_sample);
         input = (EditText) findViewById(R.id.text_input);
         charCount = (TextView) findViewById(R.id.char_count);
         estLen = (TextView) findViewById(R.id.est_len);
@@ -96,6 +102,20 @@ public class GenerateActivity extends Activity {
         btnGen.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { start(); }
         });
+        if (btnPreview != null) {
+            btnPreview.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { preview(); }
+            });
+        }
+        if (btnSample != null) {
+            btnSample.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    input.setText(Dialects.sample(prefs.activeDialect()));
+                    updateCounters();
+                }
+            });
+        }
+        buildDialects();
         btnPlay.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { togglePlay(); }
         });
@@ -152,17 +172,81 @@ public class GenerateActivity extends Activity {
 
     private int pitch() { return pitchSeek.getProgress() - 5; }
 
+    /** The four dialect chips. Choosing one re-filters the voices under it. */
+    private void buildDialects() {
+        if (dialectRow == null) return;
+        dialectRow.removeAllViews();
+        final String active = prefs.activeDialect();
+        for (int i = 0; i < Dialects.KEYS.length; i++) {
+            final String key = Dialects.KEYS[i];
+            TextView t = new TextView(this);
+            t.setText(Dialects.NAMES[i]);
+            t.setTextSize(15);
+            t.setGravity(android.view.Gravity.CENTER);
+            int pl = Ui.dp(this, 18), pt = Ui.dp(this, 10);
+            t.setPadding(pl, pt, pl, pt);
+            boolean sel = key.equals(active);
+            t.setBackgroundResource(sel ? R.drawable.pill_selected : R.drawable.pill);
+            t.setTextColor(sel ? 0xFF2A1A05 : 0xFFF4F0FF);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(Ui.dp(this, 8));
+            t.setLayoutParams(lp);
+            t.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View view) {
+                    prefs.setActiveDialect(key);
+                    prefs.setActiveVoice("");
+                    buildDialects();
+                    buildVoices();
+                }
+            });
+            dialectRow.addView(t);
+        }
+    }
+
+    /** A short line in the chosen dialect, spoken with the chosen voice, before generating anything. */
+    private void preview() {
+        if (deviceTts == null || !deviceTts.isReady()) {
+            Ui.toast(this, "محرك الصوت مش جاهز على الموبايل");
+            return;
+        }
+        String voiceId = prefs.activeVoice();
+        if (!voiceId.startsWith("tts:")) {
+            Ui.toast(this, "المعاينة بصوت الموبايل بس. اختار صوت من فوق.");
+            return;
+        }
+        String dialect = prefs.activeDialect();
+        String line = Dialects.sample(dialect);
+        String voiceName = voiceId.substring(4);
+        deviceTts.speak(line, voiceName, (float) speed(), pitch());
+        android.util.Log.i("sawti-dialect", "PREVIEW dialect=" + dialect + " voice=" + voiceName
+                + " rate=" + speed() + " pitch=" + pitch() + " text=" + line);
+        Ui.toast(this, "معاينة: " + Dialects.name(dialect));
+    }
+
     private void buildVoices() {
         voicesRow.removeAllViews();
         String active = prefs.activeVoice();
         java.util.List<String[]> items = new java.util.ArrayList<String[]>();
 
+        String dialect = prefs.activeDialect();
+        int exact = 0;
         if (deviceTts != null && deviceTts.isReady()) {
             for (DeviceTts.Info i : deviceTts.voices()) {
-                items.add(new String[]{"tts:" + i.name, i.label});
+                if (Dialects.fits(dialect, i.locale)) { items.add(new String[]{"tts:" + i.name, i.label}); exact++; }
+            }
+            // Nothing matched this dialect: fall back to every Arabic voice, so the screen is never
+            // empty on a phone whose engine only ships one Arabic locale.
+            if (items.isEmpty()) {
+                for (DeviceTts.Info i : deviceTts.voices()) {
+                    if (i.locale != null && "ar".equals(i.locale.getLanguage())) {
+                        items.add(new String[]{"tts:" + i.name, i.label});
+                    }
+                }
             }
         }
-        items.add(new String[]{"net:ar", "صوت أونلاين"});
+        // The online voice is not dialect aware; it is offered under فصحى only.
+        if ("msa".equals(dialect)) items.add(new String[]{"net:ar", "صوت أونلاين"});
 
 
         boolean found = false;
@@ -196,7 +280,10 @@ public class GenerateActivity extends Activity {
         }
         TextView hint = (TextView) findViewById(R.id.voice_hint);
         if (hint != null) {
-            if (active.startsWith("tts:")) {
+            if (exact == 0 && deviceTts != null && deviceTts.isReady()) {
+                hint.setText("مفيش صوت " + Dialects.name(dialect)
+                        + " على الموبايل. دي أصوات عربية تانية — تقدر تنزّل الصوت من إعدادات صوت الموبايل.");
+            } else if (active.startsWith("tts:")) {
                 hint.setText("بيشتغل من غير نت، بصوت الموبايل.");
             } else {
                 hint.setText("بيشتغل بالنت وبيطلع MP3 جاهز. النص اللي بتكتبه بيتبعت لخدمة خارجية (جوجل) علشان يتولد الصوت.");
@@ -388,6 +475,11 @@ public class GenerateActivity extends Activity {
             WavIO.write(out, all, rate);
             final int secs = all.length / rate;
             final int count = chunks.size();
+            // One line per generated clip, so a device run can be checked without guessing:
+            // which dialect, which voice, how long, and what came out.
+            android.util.Log.i("sawti-dialect", "GEN dialect=" + prefs.activeDialect()
+                    + " voice=" + voiceName + " seconds=" + secs + " rate=" + rate
+                    + " samples=" + all.length + " file=" + out.getName());
             ui.post(new Runnable() {
                 public void run() {
                     busy = false;

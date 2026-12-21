@@ -53,6 +53,18 @@
                 android:scrollbars="none">
 
                 <LinearLayout
+                    android:id="@+id/dialect_row"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
                     android:id="@+id/voices_row"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -66,6 +78,22 @@
                 android:layout_marginTop="8dp"
                 android:textColor="@color/muted"
                 android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_preview"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="44dp"
+                android:text="اسمع معاينة" />
+
+            <Button
+                android:id="@+id/btn_sample"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="44dp"
+                android:text="جرّب مثال" />
 
             <EditText
                 android:id="@+id/text_input"

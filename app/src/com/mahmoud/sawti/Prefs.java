@@ -10,6 +10,9 @@ public final class Prefs {
     /** Which reader is selected: "tts:<voice name>" for the phone engine, "net:ar" for the online one. */
     public String activeVoice() { return sp.getString("voice", "net:ar"); }
     public void setActiveVoice(String v) { sp.edit().putString("voice", v).apply(); }
+    /** Which dialect the generate screen is on: eg, msa, gulf or levant. */
+    public String activeDialect() { return sp.getString("dialect", "msa"); }
+    public void setActiveDialect(String d) { sp.edit().putString("dialect", d).apply(); }
     public boolean seenIntro() { return sp.getBoolean("intro", false); }
     public void setSeenIntro() { sp.edit().putBoolean("intro", true).apply(); }
 }

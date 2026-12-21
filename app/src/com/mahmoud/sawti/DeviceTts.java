@@ -105,6 +105,21 @@ public class DeviceTts {
         } catch (Exception ignored) {}
     }
 
+    /** Says a short line out loud, for a preview. Never blocks. */
+    public void speak(String text, String voiceName, float rate, float pitch) {
+        if (!isReady()) return;
+        setVoice(voiceName);
+        setRate(rate);
+        setPitch(pitch);
+        try {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), "sawti-preview-" + System.currentTimeMillis());
+        } catch (Exception ignored) {}
+    }
+
+    public void stopSpeaking() {
+        if (isReady()) { try { tts.stop(); } catch (Exception ignored) {} }
+    }
+
     public void setRate(float r) {
         if (isReady()) tts.setSpeechRate(r);
     }
