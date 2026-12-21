@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private TextView clipsEmpty;
     private MediaPlayer player;
     private File playingFile;
+    private static final int PICK_BACKUP = 4101;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -53,6 +54,12 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.btn_generate).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { startActivity(new Intent(MainActivity.this, GenerateActivity.class)); }
+        });
+        findViewById(R.id.btn_backup).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { doBackup(); }
+        });
+        findViewById(R.id.btn_restore).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { pickBackup(); }
         });
         findViewById(R.id.btn_settings).setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { showSettings(); }
@@ -187,6 +194,78 @@ public class MainActivity extends Activity {
                 .setNegativeButton(getString(R.string.no), null)
                 .show();
     }
+
+
+    /** Writes one zip with every recording into Downloads, then offers to share it. */
+    private void doBackup() {
+        final int before = Backup.count(this);
+        if (before == 0) { Ui.toast(this, "مفيش تسجيلات تتصدّر"); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    final String where = Backup.export(MainActivity.this);
+                    android.util.Log.i("sawti-backup", "BACKUP clips=" + before + " where=" + where);
+                    ui(new Runnable() {
+                        public void run() {
+                            Ui.toast(MainActivity.this, "اتعملت نسخة احتياطية: " + where + " (" + before + " تسجيل)");
+                        }
+                    });
+                } catch (final Exception e) {
+                    android.util.Log.e("sawti-backup", "BACKUP_FAILED " + e.getMessage());
+                    ui(new Runnable() {
+                        public void run() { Ui.toast(MainActivity.this, "النسخة الاحتياطية فشلت: " + e.getMessage()); }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void pickBackup() {
+        // One tap when the phone already has a backup; the picker is only the fallback.
+        Uri latest = Backup.findLatest(this);
+        if (latest != null) { restoreFrom(latest); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, PICK_BACKUP);
+        } catch (Exception e) {
+            Ui.toast(this, "مش قادر أفتح ملفات الموبايل");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_BACKUP || res != RESULT_OK || data == null || data.getData() == null) return;
+        restoreFrom(data.getData());
+    }
+
+    private void restoreFrom(final Uri uri) {
+        final int before = Backup.count(this);
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    final int back = Backup.restore(MainActivity.this, uri);
+                    android.util.Log.i("sawti-backup", "RESTORE before=" + before + " restored=" + back
+                            + " after=" + Backup.count(MainActivity.this));
+                    ui(new Runnable() {
+                        public void run() {
+                            refreshClips();
+                            Ui.toast(MainActivity.this, "رجعت " + back + " تسجيل");
+                        }
+                    });
+                } catch (final Exception e) {
+                    android.util.Log.e("sawti-backup", "RESTORE_FAILED " + e.getMessage());
+                    ui(new Runnable() {
+                        public void run() { Ui.toast(MainActivity.this, "الاسترجاع فشل: " + e.getMessage()); }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void ui(Runnable r) { runOnUiThread(r); }
 
     private void showSettings() {
         new AlertDialog.Builder(this)

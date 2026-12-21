@@ -34,6 +34,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: |
+            APK=build/sawti-2.2.apk bash ci/backup-check.sh
             APK=build/sawti-2.2.apk bash ci/dialects-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
@@ -41,6 +42,7 @@ jobs:
           name: dialects
           path: |
             dialects.txt
+            backup.txt
             *.png
             sample-*.wav
             build/*.apk
