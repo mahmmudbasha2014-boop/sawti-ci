@@ -106,7 +106,16 @@ fi
 GRANTED=$(adb shell dumpsys package $PKG 2>/dev/null | grep -c "android.permission.RECORD_AUDIO: granted=true")
 note "RECORD_AUDIO granted lines = $GRANTED (source: dumpsys package $PKG)"
 
-# 4 record: let the timer run, then look at it
+# 4 record: the record screen is a long reading prompt, so the start button is below the fold.
+# The first run tapped «سجّل صوتك», took a screenshot of the prompt and never scrolled, so no take
+# ever started and five checks failed for a harness reason.
+adb shell input swipe 540 1800 540 500 300; sleep 2
+adb exec-out screencap -p > 03a-record-scrolled.png
+note "after scrolling the record screen [$(allTexts)] (source: node texts on 03a-record-scrolled.png)"
+tapContains "ابدأ التسجيل" || tapContains "ابدأ" || tapContains "سجّل الآن" || tapContains "بدء"
+sleep 3
+adb exec-out screencap -p > 03b-record-start.png
+note "after tapping start [$(allTexts)] (source: node texts on 03b-record-start.png)"
 sleep 20
 adb exec-out screencap -p > 03-record-live.png
 REC=$(allTexts); note "recording screen texts [$REC] (source: node texts on 03-record-live.png)"
@@ -189,7 +198,12 @@ else bad 9 "«اكتب واتكلم» did not open the generate screen"; fi
 
 # 13 about: the sentence that must be there
 adb shell am force-stop $PKG; sleep 2; adb shell am start -n $PKG/.MainActivity >> result.txt 2>&1; sleep 8
-tapContains "ℹ" || tapContains "حول" || tapContains "عن التطبيق"
+# the settings gear sits top-left on the home screen: 0.10 of the width, 0.117 of the height,
+# measured on 01-home.png. A text tap never found it and the About dialog was never opened.
+SW=$(adb shell wm size 2>/dev/null | grep -o '[0-9]*x[0-9]*' | head -1 | cut -dx -f1); SH2=$(adb shell wm size 2>/dev/null | grep -o '[0-9]*x[0-9]*' | head -1 | cut -dx -f2)
+case "$SW" in ''|*[!0-9]*) SW=1080;; esac; case "$SH2" in ''|*[!0-9]*) SH2=2400;; esac
+adb shell input tap $((SW*10/100)) $((SH2*117/1000)); sleep 4
+tapContains "حول" || tapContains "عن التطبيق" || true
 sleep 4
 adb exec-out screencap -p > 11-about.png
 AB=$(allTexts); note "about texts [$AB] (source: node texts on 11-about.png)"
