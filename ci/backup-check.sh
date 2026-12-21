@@ -92,7 +92,7 @@ for i in 1 2 3; do
   sleep 6
   tap_id btn_rec >/dev/null || herr "could not stop the recording"
   sleep 4
-  tap_text "حفظ" >/dev/null || herr "no save button on the report card"
+  tap_text "احفظ في المكتبة" >/dev/null || tap_text "احفظ صوتي" >/dev/null || herr "no save button on the report card"
   sleep 2
   adb shell input keyevent 4 >/dev/null 2>&1
   sleep 2
@@ -135,10 +135,10 @@ home
 adb exec-out screencap -p > home-after.png
 AFTER=$(clip_rows)
 say "  clips after the restore: [$AFTER] (source: node texts on home-after.png)"
-if [ "$AFTER" = "$BEFORE" ]; then
+if [ "${NB:-0}" -ge 3 ] && [ "$AFTER" = "$BEFORE" ]; then
   pass "every clip came back with the same name and the same duration"
 else
-  fail "the clips after the restore do not match: before [$BEFORE] after [$AFTER]"
+  fail "the clips after the restore do not match (or there was nothing to compare): before [$BEFORE] after [$AFTER]"
 fi
 NA=$(echo "$AFTER" | tr ';' '\n' | grep -c '\[')
 if [ "${NA:-0}" -eq "${NB:-0}" ]; then pass "the count is the same: $NB before, $NA after"; else fail "count changed: $NB before, $NA after"; fi

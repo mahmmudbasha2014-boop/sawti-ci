@@ -34,8 +34,11 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: |
-            APK=build/sawti-2.2.apk bash ci/backup-check.sh
-            APK=build/sawti-2.2.apk bash ci/dialects-check.sh
+            APK=build/sawti-2.2.apk bash ci/dialects-check.sh; D=$?
+            APK=build/sawti-2.2.apk bash ci/backup-check.sh; B=$?
+            echo "dialects exit=$D backup exit=$B"
+            [ $((D + B)) -gt 0 ] && exit 1
+            exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
