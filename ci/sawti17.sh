@@ -58,6 +58,24 @@ for m in re.finditer(r'<node[^>]*text="([^"]*)"',xml):
 print(' || '.join(out))
 PYX
 }
+tapClass() { # $1 = class name, e.g. android.widget.EditText
+  ui
+  XY=$(python3 - /tmp/ui.xml "$1" <<'PYX'
+import re,sys
+xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+want=sys.argv[2]
+for m in re.finditer(r'<node[^>]*class="([^"]*)"[^>]*>',xml):
+    if not m.group(1).endswith(want): continue
+    t=m.group(0)
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not b: continue
+    x1,y1,x2,y2=map(int,b.groups())
+    if x2>x1 and y2>y1: print((x1+x2)//2,(y1+y2)//2); break
+PYX
+)
+  [ -n "$XY" ] || return 1
+  adb shell input tap $XY; sleep 2; return 0
+}
 scrollTo() { for i in 1 2 3 4; do tapId "$1" >/dev/null 2>&1 && return 0; adb shell input swipe 540 1700 540 800 300; sleep 2; done; return 1; }
 
 adb wait-for-device
@@ -133,28 +151,38 @@ if [ "$CRASHES" = "0" ] && alive; then pass 5 "no crash and the app is alive; so
 else bad 5 "crash or the app is gone"; fi
 
 echo "== CHECK 6: MP3 lands on storage" >> result.txt
+# a fresh start: the record screen is a dead end for this check
+adb shell am force-stop $PKG >> result.txt 2>&1
+sleep 2
 adb shell am start -n $PKG/.MainActivity >> result.txt 2>&1
-sleep 4
+sleep 8
 BEFORE=$(adb shell ls /sdcard/Music/ 2>/dev/null | tr -d '\r' | tr '\n' ' ')
 note "Music before [$BEFORE] (source: adb shell ls /sdcard/Music)"
-tapText "اكتب واتكلم" && sleep 5
-adb exec-out screencap -p > generate.png
-# a Latin sample: adb drops Arabic from input text, so the field gets Latin and the app still speaks it
-adb shell input tap 540 700; sleep 2
-adb shell input text "hello%stest"; sleep 2
-adb shell input keyevent 4; sleep 2
-tapText "صوت أونلاين" && sleep 3
-tapText "ولّد الصوت" && sleep 25
-adb exec-out screencap -p > generated.png
-if tapText "حفظ MP3"; then
-  sleep 12
-  AFTER=$(adb shell ls -l /sdcard/Music/ 2>/dev/null | tr -d '\r' | tr '\n' ' ')
-  note "Music after [$AFTER] (source: adb shell ls -l /sdcard/Music)"
-  NEW=$(adb shell find /sdcard -name "*.mp3" -newer /sdcard/ui.xml 2>/dev/null | head -3 | tr -d '\r' | tr '\n' ' ')
-  note "new mp3 files [$NEW] (source: adb shell find /sdcard -name *.mp3)"
-  if [ -n "$NEW" ]; then pass 6 "an MP3 was written: $NEW"
-  else bad 6 "no new mp3 on storage after save"; fi
-else bad 6 "no MP3 save button on the result screen"; fi
+if tapText "اكتب واتكلم"; then
+  sleep 5
+  adb exec-out screencap -p > generate.png
+  note "generate texts [$(allTexts)] (source: node texts on generate.png)"
+  if tapClass EditText; then
+    adb shell input text "hello%sawti%smp3"; sleep 2
+    tapText "صوت أونلاين"; sleep 3
+    if tapText "ولّد الصوت"; then
+      sleep 35
+      adb exec-out screencap -p > generated.png
+      note "after generate [$(allTexts)] (source: node texts on generated.png)"
+      if tapText "حفظ MP3"; then
+        sleep 15
+        AFTER=$(adb shell ls -l /sdcard/Music/ 2>/dev/null | tr -d '\r' | tr '\n' ' ')
+        note "Music after [$AFTER] (source: adb shell ls -l /sdcard/Music)"
+        NEW=$(adb shell find /sdcard -name "*.mp3" 2>/dev/null | head -3 | tr -d '\r' | tr '\n' ' ')
+        note "mp3 files on storage [$NEW] (source: adb shell find /sdcard -name *.mp3)"
+        SZ=$(adb shell stat -c %s $(echo $NEW | cut -d' ' -f1) 2>/dev/null | tr -d '\r')
+        note "mp3 size [$SZ] bytes (source: adb shell stat)"
+        if [ -n "$NEW" ]; then pass 6 "an MP3 was written: $NEW size ${SZ:-?} bytes"
+        else bad 6 "no mp3 on storage after save"; fi
+      else bad 6 "no MP3 save button on the result screen"; fi
+    else bad 6 "no generate button"; fi
+  else bad 6 "no text field on the generate screen"; fi
+else bad 6 "the generate screen did not open from the home screen"; fi
 adb exec-out screencap -p > mp3.png
 
 summary() { :; }
