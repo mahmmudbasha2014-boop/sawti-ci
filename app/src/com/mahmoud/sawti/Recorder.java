@@ -58,9 +58,27 @@ public class Recorder {
                 byte[] bytes = new byte[4096];
                 int lastSec = -1;
                 try {
+                    int deadReads = 0;
+                    long lastData = System.currentTimeMillis();
                     while (running) {
                         int n = ar.read(buf, 0, buf.length);
-                        if (n <= 0) continue;
+                        if (n <= 0) {
+                            // A read that returns nothing is not "silence", it is the mic not
+                            // delivering. Without this the loop spun here forever: the screen said
+                            // it was recording while the timer stayed at 00:00 and no audio was
+                            // written. Ten in a row (about 0.2 s) means the mic is gone.
+                            deadReads++;
+                            boolean silentForAges = System.currentTimeMillis() - lastData > 2000;
+                            if (deadReads >= 10 || silentForAges) {
+                                running = false;
+                                if (l != null) l.onError("المايك مش بيبعت صوت. اقفل أي تطبيق تاني بيستخدم المايك وجرّب تاني.");
+                                break;
+                            }
+                            try { Thread.sleep(20); } catch (InterruptedException ignored) {}
+                            continue;
+                        }
+                        deadReads = 0;
+                        lastData = System.currentTimeMillis();
                         for (int i = 0; i < n; i++) {
                             bytes[i * 2] = (byte) (buf[i] & 0xFF);
                             bytes[i * 2 + 1] = (byte) ((buf[i] >> 8) & 0xFF);

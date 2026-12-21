@@ -11,6 +11,35 @@ Legend: **measured** = produced by a test that exists in this repo or in `/works
 
 ---
 
+## 2.1 — 2026-12-21 19:52
+
+A timer bug found by reading the recording loop, not by a device run.
+
+- `Recorder`: a read that returned nothing was treated as "keep going" (`if (n <= 0) continue;`). If the
+  mic stopped delivering — another app holding it, a permission revoked mid-take, a driver hiccup —
+  the loop spun forever: the screen said it was recording, the timer stayed at 00:00, and no audio was
+  written. Now ten empty reads in a row (about 0.2 s) end the take with a message instead.
+- `RecordActivity`: ticks posted from the capture thread could land after the take stopped and
+  overwrite the final timer, or repaint a screen that had already been reset. They are ignored now.
+- `RecordActivity`: a watchdog checks every second that something is still arriving from the mic; after
+  2.5 s of silence it stops the take and says so, which also covers a read that blocks instead of
+  returning zero.
+- A mic error now ends the take and shows the reason on the report card instead of a toast over a
+  screen that still looks like it is recording.
+
+Measured: build passes, static resource check passes, JVM tests pass. **Not run on a device** — this is
+exactly the kind of bug a device run should confirm is gone.
+
+## 2.0 — 2026-12-21 19:49
+
+- The timer and the level meter moved into the fixed bar under the record button. Until now they sat
+  inside the scrolling text: while recording, scrolling the prompt took the timer off screen, so there
+  was no way to see how long the take had been running.
+- Version: versionCode 11, versionName 2.0. Same 476 KB. Nothing else changed.
+
+Measured: build passes, static resource check passes, all JVM tests pass. Layout change only —
+needs an emulator screenshot before anyone calls it ready.
+
 ## 1.9 fix — 2026-12-21 14:57 (merged tree)
 
 The 1.9 commit on `sawti-ci` (21e396c) did not build: `activity_record.xml` used `@color/bg`, which

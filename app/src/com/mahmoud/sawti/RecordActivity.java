@@ -28,6 +28,22 @@ public class RecordActivity extends Activity {
     private boolean recording;
     private boolean busy;
     private short[] last;
+    private long lastTickMs;
+    private final Runnable watchdog = new Runnable() {
+        public void run() {
+            if (!recording) return;
+            if (System.currentTimeMillis() - lastTickMs > 2500) {
+                // Nothing has arrived from the mic for 2.5 s. The screen must not keep claiming it
+                // is recording while the timer sits at 00:00.
+                stopRecording();
+                reportCard.setVisibility(View.VISIBLE);
+                reportTitle.setText("التسجيل وقف");
+                reportBody.setText("المايك وقف يبعت صوت. اقفل أي تطبيق تاني بيستخدم المايك، وبص على صلاحية المايك، وجرّب تاني.");
+                return;
+            }
+            ui.postDelayed(this, 1000);
+        }
+    };
     private QualityAnalyzer.Report lastReport;
 
     private TextView timer, hint, reportTitle, reportBody;
@@ -111,11 +127,14 @@ public class RecordActivity extends Activity {
         try {
             recorder.start(this, new Recorder.Listener() {
                 public void onLevel(final float l) {
-                    ui.post(new Runnable() { public void run() { level.push(l); } });
+                    lastTickMs = System.currentTimeMillis();
+                    ui.post(new Runnable() { public void run() { if (recording) level.push(l); } });
                 }
                 public void onTime(final int sec) {
                     ui.post(new Runnable() {
                         public void run() {
+                            if (!recording) return;
+                            lastTickMs = System.currentTimeMillis();
                             timer.setText(Ui.mmss(sec));
                             if (sec == 60) hint.setText("قربنا نخلص، كمّل شوية كمان…");
                         }
@@ -125,10 +144,23 @@ public class RecordActivity extends Activity {
                     ui.post(new Runnable() { public void run() { if (recording) stopRecording(); } });
                 }
                 public void onError(final String message) {
-                    ui.post(new Runnable() { public void run() { Ui.toast(RecordActivity.this, message); } });
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (recording) {
+                                stopRecording();
+                                reportCard.setVisibility(View.VISIBLE);
+                                reportTitle.setText("التسجيل وقف");
+                                reportBody.setText(message);
+                            } else {
+                                Ui.toast(RecordActivity.this, message);
+                            }
+                        }
+                    });
                 }
             });
             recording = true;
+            lastTickMs = System.currentTimeMillis();
+            ui.postDelayed(watchdog, 1500);
             btnRec.setBackgroundResource(R.drawable.rec_button);
             btnRec.setImageResource(R.drawable.ic_stop);
             hint.setText(R.string.record_keep_quiet);

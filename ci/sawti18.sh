@@ -63,25 +63,6 @@ PYX
   [ -n "$XY" ] || return 1
   adb shell input tap $XY; sleep 2; return 0
 }
-tapId() { # tap the view with this resource id suffix, e.g. btn_rec
-  ui
-  XY=$(python3 - /tmp/ui.xml "$1" <<'PYX'
-import re,sys
-xml=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
-want=sys.argv[2]
-for m in re.finditer(r'<node[^>]*>',xml):
-    t=m.group(0)
-    r=re.search(r'resource-id="([^"]*)"',t)
-    if not r or not r.group(1).endswith(want): continue
-    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
-    if not b: continue
-    x1,y1,x2,y2=map(int,b.groups())
-    if x2>x1 and y2>y1: print((x1+x2)//2,(y1+y2)//2); break
-PYX
-)
-  [ -n "$XY" ] || return 1
-  adb shell input tap $XY; sleep 2; return 0
-}
 closeIme() { adb shell input keyevent 4; sleep 3; }
 
 [ -s "$APK" ] || harnessFail "the apk is not in the repo at $APK"
@@ -109,31 +90,21 @@ HOME=$(allTexts); note "home texts [$HOME] (source: node texts on 01-home.png)"
 CRASH=$(grep -ac "FATAL EXCEPTION" first10s.txt)
 if [ "$CRASH" = "0" ] && alive; then pass 2 "the app opened with no FATAL EXCEPTION in the first 10 s"; else bad 2 "crash count in the first 10 s = $CRASH, alive=$(alive && echo yes || echo no); see first10s.txt"; fi
 
-# 3 the mic permission flow. The dialog comes when the record button is pressed, not when the screen
-# opens: the earlier runs tapped «سجّل صوتك», found no dialog, and every later step then fought a
-# dialog that was sitting on top of the screen.
+# 3 the mic permission flow: the dialog must appear on the first tap
 adb shell pm revoke $PKG android.permission.RECORD_AUDIO >> result.txt 2>&1
 tapText "سجّل صوتك"
 sleep 3
-adb exec-out screencap -p > 02-record-screen.png
-tapId "btn_rec"
-sleep 4
 adb exec-out screencap -p > 02-permission.png
-PERM=$(allTexts); note "permission screen texts [$(echo "$PERM" | head -c 400)] (source: node texts on 02-permission.png)"
-if echo "$PERM" | grep -qE "Allow|While using|السماح|أثناء استخدام"; then
-  pass 3 "the system mic dialog appeared when the record button was pressed (source: node texts on 02-permission.png)"
-  tapContains "While using" || tapContains "أثناء استخدام" || tapContains "Allow" || tapContains "السماح"
-  sleep 4
+PERM=$(allTexts); note "permission screen texts [$PERM] (source: node texts on 02-permission.png)"
+if echo "$PERM" | grep -qE "السماح|Allow|أثناء استخدام|While using"; then
+  pass 3 "the system mic dialog appeared on the first tap (source: node texts on 02-permission.png)"
+  tapContains "أثناء استخدام" || tapContains "While using" || tapContains "السماح" || tapContains "Allow"
+  sleep 3
 else
-  bad 3 "no permission dialog after pressing the record button (texts: $(echo "$PERM" | head -c 200))"
+  bad 3 "no permission dialog after tapping «سجّل صوتك» (texts: $PERM)"
 fi
 GRANTED=$(adb shell dumpsys package $PKG 2>/dev/null | grep -c "android.permission.RECORD_AUDIO: granted=true")
 note "RECORD_AUDIO granted lines = $GRANTED (source: dumpsys package $PKG)"
-if [ "$GRANTED" = "0" ]; then
-  # a harness fallback, and it is declared as one: the dialog was on screen and was answered above
-  adb shell pm grant $PKG android.permission.RECORD_AUDIO >> result.txt 2>&1
-  note "the dialog did not grant it, so the harness granted it with pm grant (declared fallback)"
-fi
 
 # 4 record: the record screen is a long reading prompt, so the start button is below the fold.
 # The first run tapped «سجّل صوتك», took a screenshot of the prompt and never scrolled, so no take
@@ -141,9 +112,7 @@ fi
 adb shell input swipe 540 1800 540 500 300; sleep 2
 adb exec-out screencap -p > 03a-record-scrolled.png
 note "after scrolling the record screen [$(allTexts)] (source: node texts on 03a-record-scrolled.png)"
-# the start control is an ImageButton: it has no text, only a content description, so a text tap
-# never found it and no take ever started (runs 50797621279 and 50806291386)
-tapId "btn_rec" || tapContains "ابدأ التسجيل" || tapContains "ابدأ"
+tapContains "ابدأ التسجيل" || tapContains "ابدأ" || tapContains "سجّل الآن" || tapContains "بدء"
 sleep 3
 adb exec-out screencap -p > 03b-record-start.png
 note "after tapping start [$(allTexts)] (source: node texts on 03b-record-start.png)"
@@ -154,7 +123,7 @@ TIMER=$(echo "$REC" | grep -o '[0-9][0-9]:[0-9][0-9]' | head -1)
 if [ -n "$TIMER" ]; then pass 4 "the recording screen is up and the timer reads $TIMER (source: node texts on 03-record-live.png)"; else bad 4 "no timer on the recording screen (texts: $REC)"; fi
 
 # 5 stop: the report card
-tapId "btn_rec"
+tapContains "إيقاف" || tapContains "وقف" || tapText "تسجيل جديد"
 sleep 6
 adb exec-out screencap -p > 04-record-report.png
 REP=$(allTexts); note "report texts [$REP] (source: node texts on 04-record-report.png)"
@@ -173,15 +142,7 @@ if tapText "قطّع"; then
   sleep 10
   adb exec-out screencap -p > 06-split.png
   SP=$(allTexts); note "split texts [$SP] (source: node texts on 06-split.png)"
-  # "nothing to split" is a correct answer on a silent take, not a failure: the check must accept
-  # the two honest outcomes and only fail when the app says nothing at all.
-  if echo "$SP" | grep -q "اتقسم"; then
-    pass 7 "the split step reported: $(echo "$SP" | grep -o 'اتقسم[^|]*' | head -1)"
-  elif echo "$SP" | grep -q "مفيش سكوت واضح"; then
-    pass 7 "the split step answered honestly that this take has no silence to cut: $(echo "$SP" | grep -o 'مفيش سكوت واضح[^|]*' | head -1)"
-  else
-    bad 7 "the split step did not report: $(echo "$SP" | head -c 200)"
-  fi
+  if echo "$SP" | grep -q "اتقسم"; then pass 7 "the split step reported: $(echo "$SP" | grep -o 'اتقسم[^|]*' | head -1)"; else bad 7 "the split step did not report: $SP"; fi
 else bad 7 "the «قطّع» button was not on screen"; fi
 
 # 8 the library on home

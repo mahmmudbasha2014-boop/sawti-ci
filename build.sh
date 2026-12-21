@@ -2,13 +2,8 @@
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_HOME:-/tmp/sdk}"
-# Use whatever the runner has: a pinned build-tools version that is not installed fails the build with
-# "aapt2: No such file or directory" and looks like a source error.
-BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
-PLATFORM=$(ls -d "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)
-[ -x "$BT/aapt2" ] || { echo "no aapt2 under $SDK/build-tools"; ls -l "$SDK/build-tools" 2>/dev/null; exit 1; }
-[ -f "$PLATFORM" ] || { echo "no android.jar under $SDK/platforms"; ls -l "$SDK/platforms" 2>/dev/null; exit 1; }
-echo "build-tools=$BT platform=$PLATFORM"
+BT=$SDK/build-tools/33.0.2
+PLATFORM=$SDK/platforms/android-33/android.jar
 JAVA="${JAVA_HOME:-/tmp/jdk-17.0.13+11}/bin"
 APP=$ROOT/app
 OUT=$ROOT/build
@@ -36,7 +31,7 @@ $BT/aapt2 link -o $OUT/base.apk -I $PLATFORM \
   -A $APP/assets --auto-add-overlay $OUT/res.zip \
   --java $OUT/gen \
   --min-sdk-version 24 --target-sdk-version 33 \
-  --version-code 10 --version-name 1.9
+  --version-code 12 --version-name 2.1
 
 echo "== javac"
 find $OUT/gen -name "*.java" > $OUT/sources.txt
@@ -64,8 +59,8 @@ if [ ! -f "$KS" ]; then
 fi
 PASS=$(cat $ROOT/keystore-pass.txt)
 $BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
-  --out $ROOT/build/sawti-1.9-unsigned-test.apk $OUT/app-aligned.apk
+  --out $ROOT/build/sawti-2.1.apk $OUT/app-aligned.apk
 
 echo "== verify"
-$BT/apksigner verify --print-certs $ROOT/build/sawti-1.9-unsigned-test.apk | head -3
-ls -lh $ROOT/build/sawti-1.9-unsigned-test.apk
+$BT/apksigner verify --print-certs $ROOT/build/sawti-2.1.apk | head -3
+ls -lh $ROOT/build/sawti-2.1.apk

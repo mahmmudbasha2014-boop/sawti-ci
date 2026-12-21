@@ -72,23 +72,6 @@
                     android:textSize="17sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/timer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:gravity="center"
-                android:text="00:00"
-                android:textColor="@color/gold"
-                android:textSize="42sp"
-                android:textStyle="bold" />
-
-            <com.mahmoud.sawti.LevelMeterView
-                android:id="@+id/level"
-                android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="6dp" />
-
         </LinearLayout>
     </ScrollView>
 
@@ -105,17 +88,36 @@
         android:paddingTop="8dp"
         android:paddingBottom="12dp">
 
+        <TextView
+            android:id="@+id/timer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="00:00"
+            android:textColor="@color/gold"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <com.mahmoud.sawti.LevelMeterView
+            android:id="@+id/level"
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:layout_marginLeft="24dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginRight="24dp" />
+
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp">
 
             <ImageButton
                 android:id="@+id/btn_rec"
-                android:layout_width="96dp"
-                android:layout_height="96dp"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
                 android:layout_gravity="center_horizontal"
                 android:background="@drawable/rec_button_idle"
-                android:padding="28dp"
+                android:padding="26dp"
                 android:src="@drawable/ic_mic"
                 android:contentDescription="@string/record_start" />
         </FrameLayout>
@@ -129,7 +131,7 @@
             android:lineSpacingExtra="4dp"
             android:text="@string/record_keep_quiet"
             android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout
