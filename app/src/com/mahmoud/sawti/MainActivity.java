@@ -36,12 +36,14 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         Ui.font(getWindow().getDecorView());
         prefs = new Prefs(this);
-
-        /* The version line reads the package, so the number on screen is the number that was built. */
-        try {
-            String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            ((TextView) findViewById(R.id.version)).setText("صوتي " + vn);
-        } catch (Exception ignored) { }
+        TextView ver = (TextView) findViewById(R.id.version);
+        if (ver != null) {
+            String name = "1.9";
+            try {
+                name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception ignored) {}
+            ver.setText("صوتي " + name);
+        }
 
         clipsContainer = (LinearLayout) findViewById(R.id.clips_container);
         clipsEmpty = (TextView) findViewById(R.id.clips_empty);
@@ -70,6 +72,8 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        TextView note = (TextView) findViewById(R.id.voice_note);
+        note.setText("سجّل من المايك، والتطبيق يقيس جودة التسجيل وينضّفه ويقطّعه.");
         android.widget.Button btn = (android.widget.Button) findViewById(R.id.btn_record);
         btn.setText(getString(R.string.record_now));
         refreshClips();

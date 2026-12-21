@@ -54,3 +54,21 @@ Device test checklist: `TEST.md`. History and measured numbers: `CHANGELOG.md`.
   usually records silence.
 - Denoise removes hiss, not reverb. The reverb figure is approximate above ~0.9 s and the app says so.
 - The online voice is generic Arabic, not an Egyptian voice.
+
+## Rules for commits
+
+A commit is only "ready" when `bash build.sh` has run on it and passed. Twice now a layout was
+pushed with a colour that does not exist (`@color/bg`) and the build stopped at `aapt2 link`;
+nobody noticed because the commit was described as ready without a successful build behind it.
+
+Before pushing:
+
+```
+bash build.sh                 # must end with a signed apk and "verify"
+python3 check_res.py          # every layout id used in code exists, and vice versa
+bash tools/check_reverb.sh    # the reverb estimator still agrees with known ground truth
+```
+
+- The version on screen is read from the package, never typed into a layout.
+- Every `@color`, `@string` and `@drawable` a layout names must exist in `res/values` or `res/drawable`.
+- A feature described as measured must name the test that measured it.

@@ -11,6 +11,19 @@ Legend: **measured** = produced by a test that exists in this repo or in `/works
 
 ---
 
+## 1.9 fix — 2026-12-21 14:57 (merged tree)
+
+The 1.9 commit on `sawti-ci` (21e396c) did not build: `activity_record.xml` used `@color/bg`, which
+does not exist in `colors.xml`. Fixed to `@color/bg_bottom`. Built and signed with the project key:
+versionCode 10, versionName 1.9, 476 KB, md5 `bcddab0c945cc4b352a65010251cc6fb`,
+cert SHA-256 `88:D3:B9:…:40:34`.
+
+Also removed from the tree what 1.8 had already removed from the UI: `TtsClient.java`,
+`VoiceLibrary.java`, `app/assets/voices/` (4.5 MB), the voices card on the home screen, and the
+`voicesRow` wiring. The home version label now comes from the package instead of a fixed string.
+
+Rules for commits (build before claiming ready) are in `README.md`.
+
 ## 1.8 — 2026-12-21 14:07
 
 Cloning code removed from the build, not just from the screens.
