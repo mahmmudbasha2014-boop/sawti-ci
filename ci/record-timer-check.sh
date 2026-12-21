@@ -1,88 +1,132 @@
 #!/bin/bash
-# Proves the record screen's fixed bar: the timer is on screen before recording starts, and it
-# counts while recording. Run on a device/emulator with the app installed.
+# Proves the record screen's fixed bar on a real device: the timer is on screen before recording,
+# it counts while recording, and it stays in the same place when the page scrolls under it.
 #
-#   APK=build/sawti-2.0.apk bash ci/record-timer-check.sh
+#   APK=apk/sawti-2.1.apk bash ci/record-timer-check.sh
 #
-# Writes: before.png, during.png, after.png, timer-check.txt
+# Writes: 01-home.png 02-record-idle.png 03-record-running.png 04-record-scrolled.png 05-report.png
+#         timer-check.txt (checks and a SUMMARY line)
+#
+# Two things this harness got wrong before and must not get wrong again:
+#  * RecordActivity is exported="false", so `am start -n` cannot open it: the app is opened from the
+#    launcher and the record button on the home screen is tapped instead.
+#  * The record button is an ImageButton with only a content description, so it is found by
+#    resource-id (com.mahmoud.sawti:id/btn_rec), never by text.
 set -u
-APK=${APK:-build/sawti-2.0.apk}
+APK=${APK:-apk/sawti-2.1.apk}
 PKG=com.mahmoud.sawti
 OUT=timer-check.txt
 : > $OUT
-
+TESTS=0; APP_FAIL=0; HARNESS_ERROR=0
 say() { echo "$@" | tee -a $OUT; }
+pass() { TESTS=$((TESTS+1)); say "PASS  $1"; }
+fail() { TESTS=$((TESTS+1)); APP_FAIL=$((APP_FAIL+1)); say "FAIL  $1"; }
+herr() { HARNESS_ERROR=$((HARNESS_ERROR+1)); say "HARNESS_ERROR  $1"; }
+summary() { say "SUMMARY tests=$TESTS app_fail=$APP_FAIL harness_error=$HARNESS_ERROR"; }
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null > /tmp/ui.xml; }
+node() {  # node <resource-id> <field: text|bounds>
+  python3 - "$1" "$2" /tmp/ui.xml <<'PY'
+import re,sys
+want,field,path=sys.argv[1],sys.argv[2],sys.argv[3]
+x=open(path,encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*?>',x):
+    t=m.group(0)
+    if 'resource-id="%s"'%want in t:
+        if field=='text':
+            g=re.search(r'text="([^"]*)"',t); print(g.group(1) if g else '')
+        elif field=='bounds':
+            g=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+            print(' '.join(g.groups()) if g else '')
+        else:
+            print('?')
+        break
+PY
+}
+id_of() { echo "$PKG:id/$1"; }
+tap_id() {  # tap the centre of a node found by resource-id
+  local b x y
+  b=$(node "$(id_of "$1")" bounds)
+  if [ -z "$b" ]; then return 1; fi
+  set -- $b
+  x=$(( ($1 + $3) / 2 )); y=$(( ($2 + $4) / 2 ))
+  say "tap $(id_of "$1") at $x,$y" 2>/dev/null || true
+  adb shell input tap $x $y
+  return 0
+}
 
 say "== install"
 adb install -r "$APK" 2>&1 | tail -2 | tee -a $OUT
 adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null
+adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
 
-say "== open the record screen"
+say "== open the app from the launcher"
 adb shell am force-stop $PKG
-adb shell am start -n $PKG/.RecordActivity >/dev/null
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 5
+adb exec-out screencap -p > 01-home.png
+dump
+if [ -z "$(node "$(id_of btn_rec)" bounds)" ]; then
+  herr "the home screen has no record button to tap"
+  summary; exit 2
+fi
+tap_id btn_rec >/dev/null || { herr "could not tap the record button"; summary; exit 2; }
 sleep 4
-adb exec-out screencap -p > before.png
+adb exec-out screencap -p > 02-record-idle.png
+dump
 
-# Read the whole screen as XML; the timer is the only node whose text looks like mm:ss.
-dump() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb shell cat /sdcard/ui.xml 2>/dev/null
-}
-
-timer_text() {
-  dump | tr '>' '>\n' | grep -o 'text="[0-9][0-9]:[0-9][0-9]"' | head -1 | sed 's/text="//; s/"//'
-}
-
-# Tap the record button: find the node with our content description and use its bounds.
-tap_record() {
-  local bounds
-  bounds=$(dump | tr '>' '>\n' | grep -o 'content-desc="[^"]*record[^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | sed 's/bounds="//; s/"//')
-  if [ -z "$bounds" ]; then
-    say "FAIL  could not find the record button by content description"
-    return 1
-  fi
-  local l1 r1 l2 r2 x y
-  l1=$(echo "$bounds" | sed 's/\[//; s/\].*//' | cut -d, -f1)
-  r1=$(echo "$bounds" | sed 's/\[//; s/\].*//' | cut -d, -f2)
-  l2=$(echo "$bounds" | sed 's/.*\]\[//; s/\]//' | cut -d, -f1)
-  r2=$(echo "$bounds" | sed 's/.*\]\[//; s/\]//' | cut -d, -f2)
-  x=$(( (l1 + l2) / 2 ))
-  y=$(( (r1 + r2) / 2 ))
-  say "tap the record button at $x,$y"
-  adb shell input tap $x $y
-}
-
-before=$(timer_text)
-say "timer before: '${before:-<none>}'"
-if [ -n "$before" ]; then
-  say "PASS  the timer is visible before recording"
-else
-  say "FAIL  no mm:ss timer on the screen before recording"
+TIMER_ID=$(id_of timer)
+before=$(node "$TIMER_ID" text)
+bb=$(node "$TIMER_ID" bounds)
+if [ -z "$bb" ]; then
+  herr "the record screen did not open (no timer node)"
+  summary; exit 2
 fi
+if [ -n "$before" ]; then pass "the timer is on screen before recording ($before)"; else fail "no timer text before recording"; fi
+if [ "$before" = "00:00" ]; then pass "the timer starts at 00:00"; else fail "the timer starts at '${before:-<none>}' instead of 00:00"; fi
 
-tap_record || exit 1
-sleep 6
-adb exec-out screencap -p > during.png
-during=$(timer_text)
-say "timer during: '${during:-<none>}'"
-
+say "== start recording"
+tap_id btn_rec >/dev/null || herr "could not tap the record button to start"
+sleep 7
+adb exec-out screencap -p > 03-record-running.png
+during=$(node "$TIMER_ID" text)
 if [ -z "$during" ]; then
-  say "FAIL  no mm:ss timer on the screen while recording"
+  fail "no timer text while recording"
 elif [ "$during" = "00:00" ]; then
-  say "FAIL  the timer still shows 00:00 after 6 seconds of recording"
+  fail "the timer still shows 00:00 after ~7 s of recording"
 else
-  say "PASS  the timer counts while recording ($during after ~6 s)"
+  pass "the timer counts while recording (${during} after ~7 s)"
+fi
+hint=$(node "$(id_of hint)" text)
+say "  hint on the bar: '${hint:-<none>}' (source: node text on 03-record-running.png)"
+
+say "== scroll the page under the bar"
+adb shell input swipe 540 900 540 400 400 >/dev/null 2>&1
+sleep 2
+adb exec-out screencap -p > 04-record-scrolled.png
+after=$(node "$TIMER_ID" text)
+ab=$(node "$TIMER_ID" bounds)
+if [ "$ab" = "$bb" ]; then pass "the timer bar did not move when the page scrolled (bounds $ab)"; else fail "the timer moved on scroll: before [$bb] after [$ab]"; fi
+if [ -z "$after" ]; then
+  fail "the timer disappeared after scrolling"
+elif [ "$after" = "$during" ]; then
+  fail "the timer froze at $after while the page scrolled"
+else
+  pass "the timer kept counting through the scroll ($during -> $after)"
 fi
 
-# Stop, and confirm the report card appears with the fixed bar hidden.
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
-sleep 2
-adb shell am force-stop $PKG
-adb shell am start -n $PKG/.RecordActivity >/dev/null
-sleep 3
-say "== logcat tail"
-adb logcat -d -t 200 2>/dev/null | grep -E "FATAL|AndroidRuntime|$PKG" | tail -20 | tee -a $OUT
-
-say ""
-say "screenshots: before.png (fixed bar + timer at rest), during.png (timer counting)"
-say "done"
+say "== stop and read the report"
+tap_id btn_rec >/dev/null || herr "could not tap the record button to stop"
+sleep 4
+adb exec-out screencap -p > 05-report.png
+dump
+title=$(node "$(id_of report_title)" text)
+body=$(node "$(id_of report_body)" text)
+if [ -n "$title" ]; then
+  pass "the report card appeared: ${title} / ${body}"
+else
+  fail "no report card after stopping"
+fi
+say "SUMMARY tests=$TESTS app_fail=$APP_FAIL harness_error=$HARNESS_ERROR"
+if [ "$APP_FAIL" -gt 0 ] || [ "$HARNESS_ERROR" -gt 0 ]; then exit 1; fi
+exit 0
