@@ -635,9 +635,12 @@ public class GenerateActivity extends Activity {
             return;
         }
         try {
-            MediaStoreUtil.saveToMusic(this, clipFile, "sawti_" + System.currentTimeMillis() + ".wav", "audio/wav");
+            String name = "sawti_" + System.currentTimeMillis() + ".wav";
+            MediaStoreUtil.saveToMusic(this, clipFile, name, "audio/wav");
+            android.util.Log.i("sawti-dialect", "EXPORT ok name=" + name + " bytes=" + clipFile.length());
             Ui.toast(this, getString(R.string.exported));
         } catch (Exception e) {
+            android.util.Log.e("sawti-dialect", "EXPORT_FAILED " + e);
             Ui.toast(this, getString(R.string.export_failed) + ": " + e.getMessage());
         }
     }

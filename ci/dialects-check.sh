@@ -133,6 +133,7 @@ say "  generate screen: $(texts | head -c 300) (source: node texts on 01-generat
 for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   KEY=${pair%%:*}; NAME=${pair##*:}
   say "== $NAME ($KEY)"
+  adb shell input swipe 540 700 540 1700 300 >/dev/null 2>&1; sleep 1   # back to the top of the screen
   tap_desc "dialect-$KEY" || tap_prefix "$NAME" || { herr "no $NAME chip"; continue; }
   STATE=$(texts | tr '|' '\n' | grep -o "$NAME [✅⬇️]" | head -1)
   say "  chip state: [${STATE:-<none>}] (source: node texts)"
@@ -176,6 +177,8 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   adb shell input swipe 540 1700 540 900 300; sleep 1
   tap_id btn_wav || tap_text "حفظ WAV" || { herr "no save button"; continue; }
   sleep 6
+  EXP=$(adb logcat -d -s sawti-dialect:I sawti-dialect:E 2>/dev/null | grep -a "EXPORT" | tail -1)
+  say "  export line [$EXP] (source: logcat sawti-dialect)"
   FILE=$(adb shell find /sdcard/Music -name "*.wav" -newermt "-2 minutes" 2>/dev/null | tr -d '\r' | tail -1)
   if [ -z "$FILE" ]; then fail "$NAME: no WAV file written"; continue; fi
   adb pull "$FILE" "sample-${KEY}.wav" >/dev/null 2>&1

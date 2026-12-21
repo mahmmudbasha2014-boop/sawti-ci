@@ -46,6 +46,7 @@ jobs:
           path: |
             dialects.txt
             backup.txt
+            picker.xml
             *.png
             sample-*.wav
             build/*.apk

@@ -137,7 +137,24 @@ sleep 4
 dump
 if texts | grep -qE "Recent|Downloads|التنزيلات"; then
   say "  the system file picker is up (source: node texts)"
-  adb shell input tap 51 126; sleep 2          # the roots drawer
+  cp /tmp/ui.xml picker.xml
+  ROOTS=$(python3 - /tmp/ui.xml <<'ROOTPY'
+import re,sys
+x=open(sys.argv[1],encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node[^>]*?>',x):
+    t=m.group(0); d=re.search(r'content-desc="([^"]*)"',t)
+    if d and ('Show roots' in d.group(1) or 'roots' in d.group(1).lower()):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+        if b:
+            x1,y1,x2,y2=map(int,b.groups()); print((x1+x2)//2,(y1+y2)//2); break
+ROOTPY
+)
+  if [ -n "$ROOTS" ]; then
+    say "  opening the picker's roots at $ROOTS (source: content description)"
+    adb shell input tap $ROOTS; sleep 2
+  else
+    herr "the picker has no roots button"
+  fi
   tap_text "Downloads" >/dev/null || tap_text "التنزيلات" >/dev/null || herr "no Downloads in the picker"
   sleep 3
   dump
