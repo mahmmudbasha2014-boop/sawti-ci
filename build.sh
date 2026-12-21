@@ -2,8 +2,13 @@
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SDK="${ANDROID_HOME:-/tmp/sdk}"
-BT=$SDK/build-tools/33.0.2
-PLATFORM=$SDK/platforms/android-33/android.jar
+# Use whatever the runner has: a pinned build-tools version that is not installed fails the build
+# with "aapt2: No such file or directory" and reads like a source error.
+BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
+PLATFORM=$(ls -d "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)
+[ -x "$BT/aapt2" ] || { echo "no aapt2 under $SDK/build-tools"; ls -l "$SDK/build-tools" 2>/dev/null; exit 1; }
+[ -f "$PLATFORM" ] || { echo "no android.jar under $SDK/platforms"; ls -l "$SDK/platforms" 2>/dev/null; exit 1; }
+echo "build-tools=$BT platform=$PLATFORM"
 JAVA="${JAVA_HOME:-/tmp/jdk-17.0.13+11}/bin"
 APP=$ROOT/app
 OUT=$ROOT/build
