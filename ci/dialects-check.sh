@@ -160,8 +160,7 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   OK=""
   for i in $(seq 1 40); do
     sleep 2
-    dump
-    if texts | grep -q "حفظ WAV"; then OK=1; break; fi
+    if adb logcat -d -s sawti-dialect:I 2>/dev/null | grep -aq "GEN dialect=$KEY "; then OK=1; break; fi
   done
   adb exec-out screencap -p > "gen-${KEY}.png"
   GEN=$(adb logcat -d -s sawti-dialect:I 2>/dev/null | grep -a "GEN dialect=" | tail -1)

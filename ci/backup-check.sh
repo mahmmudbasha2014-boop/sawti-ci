@@ -75,7 +75,11 @@ for m in re.finditer(r'<node[^>]*?>',x):
 print(' ; '.join('%s [%s]'%(a,b) for a,b in zip(titles,metas)))
 PY
 }
-home() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; }
+home() {
+  adb shell input keyevent 4 >/dev/null 2>&1   # close any shade or dialog left open
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 3
+}
 
 say "== install"
 adb install -r "$APK" 2>&1 | tail -2 | tee -a $OUT
@@ -86,7 +90,7 @@ home
 
 say "== record three clips"
 for i in 1 2 3; do
-  adb shell input swipe 540 600 540 1500 300 >/dev/null 2>&1; sleep 1
+  adb shell input swipe 540 1500 540 700 300 >/dev/null 2>&1; sleep 1
   tap_id btn_record >/dev/null || { herr "no record button"; break; }
   sleep 3
   tap_id btn_rec >/dev/null || { herr "no record button on the record screen"; break; }
