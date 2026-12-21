@@ -193,9 +193,13 @@ if tapText "اكتب واتكلم"; then
         note "Music tree [$(adb shell ls -lR /sdcard/Music 2>/dev/null | tr -d '\r' | tr '\n' ' ')] (source: adb shell ls -lR /sdcard/Music)"
         SPID=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
         note "app log during save [$(adb logcat -d --pid=$SPID -v brief 2>/dev/null | grep -aiE 'mp3|wav|save|Music|Exception|Error' | tail -25 | tr '\n' '~')] (source: logcat --pid $SPID)"
-        SZ=$(adb shell stat -c %s $(echo $NEW | cut -d' ' -f1) 2>/dev/null | tr -d '\r')
-        note "file size [$SZ] bytes (source: adb shell stat)"
-        if [ -n "$NEW" ]; then pass 6 "a file was written: $NEW size ${SZ:-?} bytes"
+        # stat the MP3 itself, not whatever file the find listed first: the earlier line read 36 bytes
+        # off /sdcard/Music/.thumbnails/.database_uuid and attached that number to the MP3.
+        MP3=$(echo "$NEW" | tr ' ' '\n' | grep -i '\.mp3$' | head -1)
+        SZ=$(adb shell stat -c %s "$MP3" 2>/dev/null | tr -d '\r')
+        note "mp3 path [$MP3] size [$SZ] bytes (source: adb shell stat -c %s <the mp3 path>)"
+        if [ -n "$MP3" ]; then pass 6 "an MP3 was written: $MP3 size ${SZ:-?} bytes"
+        elif [ -n "$NEW" ]; then bad 6 "files were written but none is an mp3: $NEW"
         else bad 6 "no file on storage after save"; fi
       else bad 6 "no MP3 save button on the result screen"; fi
     else bad 6 "no generate button"; fi
