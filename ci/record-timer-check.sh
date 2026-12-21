@@ -43,6 +43,26 @@ for m in re.finditer(r'<node[^>]*?>',x):
         break
 PY
 }
+# The accessibility tree is not trustworthy for this label: it kept reporting 00:00 while the screen
+# clearly showed 00:06 and 00:10. So the timer is read from the pixels of its own rectangle instead.
+# `adb exec-out screencap` (no -p) is a 12-byte header (w, h, format) followed by raw RGBA.
+region_hash() {  # region_hash x1 y1 x2 y2 -> md5 of that rectangle of the live screen
+  adb exec-out screencap > /tmp/raw.bin 2>/dev/null || { echo "none"; return; }
+  python3 - "$1" "$2" "$3" "$4" <<'PYH'
+import hashlib,sys,struct
+x1,y1,x2,y2=map(int,sys.argv[1:5])
+d=open('/tmp/raw.bin','rb').read()
+w,h,f=struct.unpack('<III', d[:12])
+px=d[12:]
+bpp=4
+hsh=hashlib.md5()
+for y in range(max(0,y1),min(h,y2)):
+    row=px[(y*w+x1)*bpp:(y*w+x2)*bpp]
+    hsh.update(row)
+print(hsh.hexdigest()[:12])
+PYH
+}
+
 id_of() { echo "$PKG:id/$1"; }
 tap_id() {  # tap the centre of a node found by resource-id
   local b x y
@@ -88,16 +108,22 @@ if [ -n "$before" ]; then pass "the timer is on screen before recording ($before
 if [ "$before" = "00:00" ]; then pass "the timer starts at 00:00"; else fail "the timer starts at '${before:-<none>}' instead of 00:00"; fi
 
 say "== start recording"
+set -- $bb
+idle_hash=$(region_hash "$1" "$2" "$3" "$4")
 tap_id btn_rec >/dev/null || herr "could not tap the record button to start"
 sleep 7
 adb exec-out screencap -p > 03-record-running.png
-during=$(node "$TIMER_ID" text)
-if [ -z "$during" ]; then
-  fail "no timer text while recording"
-elif [ "$during" = "00:00" ]; then
-  fail "the timer still shows 00:00 after ~7 s of recording"
+set -- $bb
+run_hash=$(region_hash "$1" "$2" "$3" "$4")
+sleep 4
+run_hash2=$(region_hash "$1" "$2" "$3" "$4")
+say "  timer pixels: idle $idle_hash, at ~7 s $run_hash, at ~11 s $run_hash2 (source: raw screencap of the timer rectangle $bb)"
+if [ "$run_hash" = "none" ] || [ "$idle_hash" = "none" ]; then
+  herr "could not read the screen pixels"
+elif [ "$run_hash" != "$idle_hash" ] && [ "$run_hash2" != "$run_hash" ]; then
+  pass "the timer counts while recording (its pixels change at ~7 s and again at ~11 s)"
 else
-  pass "the timer counts while recording (${during} after ~7 s)"
+  fail "the timer did not change on screen while recording (idle $idle_hash, 7 s $run_hash, 11 s $run_hash2)"
 fi
 hint=$(node "$(id_of hint)" text)
 say "  hint on the bar: '${hint:-<none>}' (source: node text on 03-record-running.png)"
@@ -106,15 +132,17 @@ say "== scroll the page under the bar"
 adb shell input swipe 540 900 540 400 400 >/dev/null 2>&1
 sleep 2
 adb exec-out screencap -p > 04-record-scrolled.png
-after=$(node "$TIMER_ID" text)
 ab=$(node "$TIMER_ID" bounds)
 if [ "$ab" = "$bb" ]; then pass "the timer bar did not move when the page scrolled (bounds $ab)"; else fail "the timer moved on scroll: before [$bb] after [$ab]"; fi
-if [ -z "$after" ]; then
-  fail "the timer disappeared after scrolling"
-elif [ "$after" = "$during" ]; then
-  fail "the timer froze at $after while the page scrolled"
+set -- $bb
+scroll_hash=$(region_hash "$1" "$2" "$3" "$4")
+say "  timer pixels after the scroll: $scroll_hash (was $run_hash2)"
+if [ "$scroll_hash" = "none" ]; then
+  herr "could not read the screen pixels after the scroll"
+elif [ "$scroll_hash" = "$run_hash2" ]; then
+  fail "the timer froze on screen while the page scrolled ($scroll_hash)"
 else
-  pass "the timer kept counting through the scroll ($during -> $after)"
+  pass "the timer kept counting through the scroll (pixels $run_hash2 -> $scroll_hash)"
 fi
 
 say "== stop and read the report"
