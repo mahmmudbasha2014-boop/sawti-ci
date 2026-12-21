@@ -1,0 +1,4 @@
+sawti.jks
+keystore-pass.txt
+*.jks
+!keys/sawti-release.jks.enc

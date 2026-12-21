@@ -22,6 +22,8 @@ jobs:
           sdkmanager "platforms;android-33" "build-tools;33.0.2" >/dev/null 2>&1 || true
           echo "ANDROID_HOME=$ANDROID_HOME"
       - name: build 2.1
+        env:
+          SAWTI_KS_PASS: ${{ secrets.SAWTI_KS_PASS }}
         run: bash build.sh && ls -l build/
       - name: emu
         uses: reactivecircus/android-emulator-runner@v2

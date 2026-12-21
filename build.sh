@@ -36,7 +36,7 @@ $BT/aapt2 link -o $OUT/base.apk -I $PLATFORM \
   -A $APP/assets --auto-add-overlay $OUT/res.zip \
   --java $OUT/gen \
   --min-sdk-version 24 --target-sdk-version 33 \
-  --version-code 12 --version-name 2.1
+  --version-code 13 --version-name 2.2
 
 echo "== javac"
 find $OUT/gen -name "*.java" > $OUT/sources.txt
@@ -54,15 +54,19 @@ cd $OUT/dex && zip -q -X $OUT/app-unsigned.apk classes.dex && cd - >/dev/null
 
 echo "== align + sign"
 $BT/zipalign -f 4 $OUT/app-unsigned.apk $OUT/app-aligned.apk
-if [ ! -f "$KS" ]; then
-  PASS=$(head -c 24 /dev/urandom | base64 | tr -d '/+=' | head -c 24)
-  echo "$PASS" > $ROOT/keystore-pass.txt
-  chmod 600 $ROOT/keystore-pass.txt
-  $JAVA/keytool -genkeypair -keystore "$KS" -alias sawti -keyalg RSA -keysize 2048 \
-    -validity 10000 -storepass "$PASS" -keypass "$PASS" \
-    -dname "CN=Sawti, O=Mahmoud Hassan, C=EG" 2>&1 | tail -2
+# The release key is the project's own key, kept encrypted in keys/sawti-release.jks.enc and unlocked
+# with SAWTI_KS_PASS. There is no throwaway fallback: an APK signed with a fresh key can never update
+# an installed copy, which is exactly what happened to 2.1.
+ENC=$ROOT/keys/sawti-release.jks.enc
+if [ -z "${SAWTI_KS_PASS:-}" ]; then
+  echo "SAWTI_KS_PASS is not set: the release key cannot be unlocked, so this build stops here."
+  exit 1
 fi
-PASS=$(cat $ROOT/keystore-pass.txt)
+if [ ! -f "$KS" ]; then
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$ENC" -out "$KS" -pass env:SAWTI_KS_PASS || {
+    echo "could not decrypt $ENC with SAWTI_KS_PASS"; exit 1; }
+fi
+PASS="$SAWTI_KS_PASS"
 $BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
   --out $ROOT/build/sawti-2.2.apk $OUT/app-aligned.apk
 
