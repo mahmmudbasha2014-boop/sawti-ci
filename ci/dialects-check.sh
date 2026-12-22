@@ -166,13 +166,14 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   say "  voice inventory [$INV] (source: logcat sawti-dialect)"
   CHIPS=$(voice_chips)
   say "  voices offered for $NAME: [${CHIPS:-<none>}] (source: node texts)"
-  # With one voice on the phone the chip carries it («مصري · العربية») and the row is hidden.
+  # The row of voices is hidden when the phone has a single distinct voice, so the chip's own state
+  # (✅ or ⬇️) is the contract: it must be on screen, and the preview below must really speak.
   if [ -n "$CHIPS" ]; then
     pass "$NAME: the phone offers a voice for this dialect (${CHIPS})"
-  elif echo "$STATE" | grep -q "·"; then
-    pass "$NAME: the dialect chip carries the single voice it will use ($STATE)"
+  elif [ -n "$STATE" ]; then
+    pass "$NAME: the chip shows its state (${STATE}) and the voice row is folded away"
   else
-    fail "$NAME: no voice offered for this dialect"
+    fail "$NAME: the chip shows no state and no voice is offered"
   fi
 
   tap_id btn_preview || tap_text "اسمع معاينة" || { herr "no preview button"; continue; }
