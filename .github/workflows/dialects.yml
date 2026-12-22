@@ -34,12 +34,9 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           script: |
-            APK=build/sawti-2.2.apk bash ci/dialects-check.sh; D=$?
-            APK=build/sawti-2.2.apk bash ci/backup-check.sh; B=$?
-            adb logcat -d > logcat.txt 2>/dev/null || true
-            echo "dialects exit=$D backup exit=$B"
-            [ $((D + B)) -gt 0 ] && exit 1
-            exit 0
+            # One line: every line of this script runs in its own shell, so the exit codes have to be
+            # collected in the same shell that runs both harnesses.
+            bash ci/dialects-check.sh; D=$?; bash ci/backup-check.sh; B=$?; adb logcat -d > logcat.txt 2>/dev/null || true; echo "dialects exit=$D backup exit=$B"; test $((D + B)) -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
