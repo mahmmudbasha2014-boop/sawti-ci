@@ -352,10 +352,11 @@ public class GenerateActivity extends Activity {
             });
             voicesRow.addView(t);
         }
-        // One voice means the row would show a single chip repeating the dialect chip: hide it.
+        // One chip is one chip: with a single distinct voice the row adds nothing, so hide it and
+        // name that voice in the hint instead. (The phone can hold nine voices that all say "العربية".)
+        String oneLabel = items.size() == 1 ? items.get(0)[1] : "";
         if (voicesRow != null) {
-            voicesRow.setVisibility(items.size() <= 1 && !singleVoiceLabel().isEmpty()
-                    ? View.GONE : View.VISIBLE);
+            voicesRow.setVisibility(items.size() <= 1 ? View.GONE : View.VISIBLE);
         }
         TextView hint = (TextView) findViewById(R.id.voice_hint);
         int[] rankNow = new int[1];
@@ -372,7 +373,7 @@ public class GenerateActivity extends Activity {
         android.util.Log.i("sawti-dialect", "VOICES arabic=" + inv + " dialect=" + dialect
                 + " rank=" + rankNow[0] + " voice=" + (chosen == null ? "" : chosen.name));
         if (hint != null) {
-            String one = singleVoiceLabel();
+            String one = oneLabel;
             if (!one.isEmpty() && rankNow[0] != 0) {
                 hint.setText("صوت " + Dialects.name(dialect) + " نفسه مش متاح على الموبايل — بتسمع "
                         + one + " (أقرب صوت عربي). نزّل صوت اللهجة من إعدادات الصوت، وبعدها هتلاقيها ✅.");
