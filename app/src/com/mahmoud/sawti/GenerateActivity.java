@@ -243,9 +243,9 @@ public class GenerateActivity extends Activity {
             TextView t = new TextView(this);
             // With a single voice on the phone, the voice name belongs on the dialect chip itself:
             // a row of one chip under the dialects said nothing.
-            String voiceTag = singleVoiceLabel();
-            t.setText(Dialects.NAMES[i] + (exact ? " ✅" : " ⬇️")
-                    + (voiceTag.isEmpty() ? "" : " · " + voiceTag));
+            // One voice is shown in the hint line, not on the chip: the chip wrapped onto two lines.
+            t.setText(Dialects.NAMES[i] + (exact ? " ✅" : " ⬇️"));
+            t.setSingleLine(true);
             t.setContentDescription("dialect-" + key);
             t.setTextSize(15);
             t.setGravity(android.view.Gravity.CENTER);
@@ -372,7 +372,11 @@ public class GenerateActivity extends Activity {
         android.util.Log.i("sawti-dialect", "VOICES arabic=" + inv + " dialect=" + dialect
                 + " rank=" + rankNow[0] + " voice=" + (chosen == null ? "" : chosen.name));
         if (hint != null) {
-            if (rankNow[0] != 0) {
+            String one = singleVoiceLabel();
+            if (!one.isEmpty() && rankNow[0] != 0) {
+                hint.setText("صوت " + Dialects.name(dialect) + " نفسه مش متاح على الموبايل — بتسمع "
+                        + one + " (أقرب صوت عربي). نزّل صوت اللهجة من إعدادات الصوت، وبعدها هتلاقيها ✅.");
+            } else if (rankNow[0] != 0) {
                 hint.setText("صوت " + Dialects.name(dialect) + " نفسه مش متاح على الموبايل — بتسمع أقرب صوت عربي. "
                         + "نزّل صوت اللهجة من إعدادات الصوت، وبعدها هتلاقيها ✅.");
             } else if (active.startsWith("tts:")) {
