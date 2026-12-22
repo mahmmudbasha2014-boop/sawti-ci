@@ -133,6 +133,12 @@ MERGEPY
   adb shell input swipe 540 900 540 1700 300 >/dev/null 2>&1; sleep 1
 }
 
+scroll_top() {  # the home list scrolls: the backup button lives above the clips
+  adb shell input swipe 540 800 540 1800 200 >/dev/null 2>&1; sleep 1
+  adb shell input swipe 540 800 540 1800 200 >/dev/null 2>&1; sleep 1
+  adb shell input swipe 540 800 540 1800 200 >/dev/null 2>&1; sleep 1
+}
+
 home() {
   adb shell input keyevent 4 >/dev/null 2>&1   # close any shade or dialog left open
   adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
@@ -170,6 +176,7 @@ NB=$(echo "$BEFORE" | tr ';' '\n' | grep -c '\[')
 if [ "${NB:-0}" -ge 3 ]; then pass "three clips are on the phone before the backup (got $NB)"; else fail "only ${NB:-0} clips before the backup"; fi
 
 say "== back them up"
+scroll_top
 tap_id btn_backup >/dev/null || tap_text "نسخة احتياطية" >/dev/null || herr "no backup button"
 sleep 8
 BK=$(adb logcat -d -s sawti-backup:I 2>/dev/null | grep -a "BACKUP " | tail -1)
@@ -192,6 +199,7 @@ say "  clips after a fresh install: [${EMPTY:-<none>}] (source: node texts on ho
 if [ -z "$EMPTY" ]; then pass "a fresh install starts with no clips"; else fail "a fresh install still shows clips: $EMPTY"; fi
 
 say "== restore"
+scroll_top
 tap_id btn_restore >/dev/null || tap_text "استرجاع" >/dev/null || herr "no restore button"
 sleep 4
 dump
