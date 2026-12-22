@@ -176,7 +176,6 @@ NB=$(echo "$BEFORE" | tr ';' '\n' | grep -c '\[')
 if [ "${NB:-0}" -ge 3 ]; then pass "three clips are on the phone before the backup (got $NB)"; else fail "only ${NB:-0} clips before the backup"; fi
 
 say "== back them up"
-scroll_top
 tap_id btn_backup >/dev/null || tap_text "نسخة احتياطية" >/dev/null || herr "no backup button"
 sleep 8
 BK=$(adb logcat -d -s sawti-backup:I 2>/dev/null | grep -a "BACKUP " | tail -1)
@@ -199,7 +198,6 @@ say "  clips after a fresh install: [${EMPTY:-<none>}] (source: node texts on ho
 if [ -z "$EMPTY" ]; then pass "a fresh install starts with no clips"; else fail "a fresh install still shows clips: $EMPTY"; fi
 
 say "== restore"
-scroll_top
 tap_id btn_restore >/dev/null || tap_text "استرجاع" >/dev/null || herr "no restore button"
 sleep 4
 dump
