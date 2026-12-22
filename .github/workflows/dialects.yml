@@ -21,7 +21,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-33" >/dev/null 2>&1 || true
           echo "ANDROID_HOME=$ANDROID_HOME"
-      - name: build 2.2
+      - name: build 2.2.1
         env:
           SAWTI_KS_PASS: ${{ secrets.SAWTI_KS_PASS }}
         run: bash build.sh && ls -l build/

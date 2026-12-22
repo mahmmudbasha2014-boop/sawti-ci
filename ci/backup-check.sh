@@ -7,7 +7,7 @@
 #
 # Writes backup.txt, home-before.png, home-empty.png, home-after.png
 set -u
-APK=${APK:-build/sawti-2.2.apk}
+APK=${APK:-build/sawti-2.2.1.apk}
 PKG=com.mahmoud.sawti
 OUT=backup.txt
 : > $OUT

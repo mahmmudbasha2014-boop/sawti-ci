@@ -216,6 +216,20 @@ public class GenerateActivity extends Activity {
         return best;
     }
 
+
+    /** The one Arabic voice's label, or "" when the phone has more than one. */
+    private String singleVoiceLabel() {
+        String label = null;
+        int n = 0;
+        if (deviceTts == null || !deviceTts.isReady()) return "";
+        for (DeviceTts.Info i : deviceTts.voices()) {
+            if (i.locale == null || !"ar".equals(i.locale.getLanguage())) continue;
+            n++;
+            label = i.label;
+        }
+        return n == 1 ? label : "";
+    }
+
     /** The four dialect chips. Each one shows whether the phone really has that dialect. */
     private void buildDialects() {
         if (dialectRow == null) return;
@@ -227,7 +241,11 @@ public class GenerateActivity extends Activity {
             DeviceTts.Info best = bestFor(key, rank);
             boolean exact = rank[0] == 0;
             TextView t = new TextView(this);
-            t.setText(Dialects.NAMES[i] + (exact ? " ✅" : " ⬇️"));
+            // With a single voice on the phone, the voice name belongs on the dialect chip itself:
+            // a row of one chip under the dialects said nothing.
+            String voiceTag = singleVoiceLabel();
+            t.setText(Dialects.NAMES[i] + (exact ? " ✅" : " ⬇️")
+                    + (voiceTag.isEmpty() ? "" : " · " + voiceTag));
             t.setContentDescription("dialect-" + key);
             t.setTextSize(15);
             t.setGravity(android.view.Gravity.CENTER);
@@ -333,6 +351,11 @@ public class GenerateActivity extends Activity {
                 }
             });
             voicesRow.addView(t);
+        }
+        // One voice means the row would show a single chip repeating the dialect chip: hide it.
+        if (voicesRow != null) {
+            voicesRow.setVisibility(items.size() <= 1 && !singleVoiceLabel().isEmpty()
+                    ? View.GONE : View.VISIBLE);
         }
         TextView hint = (TextView) findViewById(R.id.voice_hint);
         int[] rankNow = new int[1];

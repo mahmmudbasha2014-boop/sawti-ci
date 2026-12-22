@@ -6,7 +6,7 @@
 #
 # Writes dialect-<key>.png, gen-<key>.png, sample-<key>.wav, dialects.txt (checks + SUMMARY).
 set -u
-APK=${APK:-build/sawti-2.2.apk}
+APK=${APK:-build/sawti-2.2.1.apk}
 PKG=com.mahmoud.sawti
 OUT=dialects.txt
 : > $OUT
@@ -166,7 +166,14 @@ for pair in "eg:مصري" "msa:فصحى" "gulf:خليجي" "levant:شامي"; do
   say "  voice inventory [$INV] (source: logcat sawti-dialect)"
   CHIPS=$(voice_chips)
   say "  voices offered for $NAME: [${CHIPS:-<none>}] (source: node texts)"
-  if [ -n "$CHIPS" ]; then pass "$NAME: the phone offers a voice for this dialect (${CHIPS})"; else fail "$NAME: no voice offered for this dialect"; fi
+  # With one voice on the phone the chip carries it («مصري · العربية») and the row is hidden.
+  if [ -n "$CHIPS" ]; then
+    pass "$NAME: the phone offers a voice for this dialect (${CHIPS})"
+  elif echo "$STATE" | grep -q "·"; then
+    pass "$NAME: the dialect chip carries the single voice it will use ($STATE)"
+  else
+    fail "$NAME: no voice offered for this dialect"
+  fi
 
   tap_id btn_preview || tap_text "اسمع معاينة" || { herr "no preview button"; continue; }
   sleep 4
